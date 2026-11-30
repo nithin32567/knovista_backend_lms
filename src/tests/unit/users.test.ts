@@ -153,14 +153,21 @@ describe('Institution Users & Roles Use Cases', () => {
     expect(result.permissions).toContain('interns.view');
   });
 
-  it('GetRolePermissionsUseCase should return tailored permissions for Tutor role', async () => {
+  it('GetRolePermissionsUseCase should return tailored permissions for Tutor and Instructor roles', async () => {
     const useCase = new GetRolePermissionsUseCase();
-    const result = await useCase.execute('Tutor');
+    const tutorResult = await useCase.execute('Tutor');
 
-    expect(result.role).toBe('Tutor');
-    expect(result.permissions).toContain('batches.view');
-    expect(result.permissions).toContain('report.view');
-    expect(result.permissions).not.toContain('users.delete');
+    expect(tutorResult.role).toBe('Tutor');
+    expect(tutorResult.permissions).toContain('batches.view');
+    expect(tutorResult.permissions).toContain('report.view');
+    expect(tutorResult.permissions).toContain('report.create');
+    expect(tutorResult.permissions).not.toContain('users.delete');
+
+    const instructorResult = await useCase.execute('Instructor');
+    expect(instructorResult.role).toBe('Instructor');
+    expect(instructorResult.permissions).toContain('report.view');
+    expect(instructorResult.permissions).toContain('report.create');
+    expect(instructorResult.permissions).not.toContain('report.delete');
   });
 });
 

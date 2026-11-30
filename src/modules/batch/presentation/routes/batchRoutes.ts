@@ -33,7 +33,8 @@ import { authenticate } from '../../../../shared/middleware/authenticate';
 import { validateRequest } from '../../../../shared/middleware/validateRequest';
 import { CreateBatchSchema } from '../../application/dto/BatchDTO';
 import { CreateStudentSectionSchema, StudentCourseDetailsSchema, StudentCourseListSchema, UpdateStudentSectionSchema } from '../../application/dto/StudentSectionDTO';
-import { CreateExtensionSchema, UpdateExtensionSchema } from '../../application/dto/ProgramExtensionDTO';
+import { UpdateExtensionSchema } from '../../application/dto/ProgramExtensionDTO';
+import { createStudentExtensionRouter } from './studentExtensionRoutes';
 
 export function createBatchRouter(): Router {
   const router = Router();
@@ -85,8 +86,7 @@ export function createBatchRouter(): Router {
   router.put('/student-sections/:id', authenticate('institution_user'), manageEnrollment, validateRequest(UpdateStudentSectionSchema), studentSectionController.update);
   router.delete('/student-sections/:id', authenticate('institution_user'), manageEnrollment, studentSectionController.destroy);
 
-  router.get('/program-extensions', authenticate('institution_user'), extensionController.index);
-  router.post('/program-extensions', authenticate('institution_user'), manageEnrollment, validateRequest(CreateExtensionSchema), extensionController.store);
+  router.use(createStudentExtensionRouter(extensionController));
   router.get('/program-extensions/:id', authenticate('institution_user'), extensionController.show);
   router.put('/program-extensions/:id', authenticate('institution_user'), manageEnrollment, validateRequest(UpdateExtensionSchema), extensionController.update);
 

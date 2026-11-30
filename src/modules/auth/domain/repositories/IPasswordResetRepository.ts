@@ -7,5 +7,5 @@ export interface CreatePasswordResetParams {
 
 export interface IPasswordResetRepository {
   create(params: CreatePasswordResetParams): Promise<void>;
-  resetStudentPassword(token: string, passwordHash: string): Promise<boolean>;
+  resetStudentPassword(email: string, otp: string, passwordHash: string): Promise<boolean>;
 }

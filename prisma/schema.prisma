@@ -43,12 +43,25 @@ model students {
   created_at               DateTime? @default(now())
   updated_at               DateTime? @updatedAt
 
-  student_block_histories  student_block_histories[]
-  student_drop_histories   student_drop_histories[]
-  student_notifications    student_notifications[]
-  student_leaves           student_leaves[]
-  student_reports          student_reports[]
-  student_tickets          student_tickets[]
+  student_block_histories student_block_histories[]
+  student_drop_histories  student_drop_histories[]
+  student_notifications   student_notifications[]
+  student_leaves          student_leaves[]
+  student_reports         student_reports[]
+  student_tickets         student_tickets[]
+}
+
+model posters {
+  id         BigInt    @id @default(autoincrement())
+  title      String    @db.VarChar(255)
+  start_date DateTime? @db.Date
+  end_date   DateTime? @db.Date
+  image      String?   @db.VarChar(255)
+  status     String    @default("active") @db.VarChar(30)
+  created_by BigInt?
+  updated_by BigInt?
+  created_at DateTime? @default(now())
+  updated_at DateTime? @updatedAt
 }
 
 model leave_reasons {
@@ -63,24 +76,24 @@ model leave_reasons {
 }
 
 model student_leaves {
-  id                   BigInt         @id @default(autoincrement())
+  id                   BigInt    @id @default(autoincrement())
   student_id           BigInt
-  start_date           DateTime       @db.Date
-  end_date             DateTime       @db.Date
+  start_date           DateTime  @db.Date
+  end_date             DateTime  @db.Date
   no_of_days           Int?
   reason_id            BigInt?
-  description          String?        @db.Text
-  proof                String?        @db.VarChar(255)
-  status               String         @default("pending") @db.VarChar(30)
+  description          String?   @db.Text
+  proof                String?   @db.VarChar(255)
+  status               String    @default("pending") @db.VarChar(30)
   authorized_by        BigInt?
-  authorization_remark String?        @db.Text
+  authorization_remark String?   @db.Text
   created_by           BigInt?
   updated_by           BigInt?
-  created_at           DateTime?      @default(now())
-  updated_at           DateTime?      @updatedAt
+  created_at           DateTime? @default(now())
+  updated_at           DateTime? @updatedAt
 
-  student              students       @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  reason               leave_reasons? @relation(fields: [reason_id], references: [id])
+  student students       @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  reason  leave_reasons? @relation(fields: [reason_id], references: [id])
 }
 
 model student_block_reasons {
@@ -96,18 +109,18 @@ model student_block_reasons {
 }
 
 model student_block_histories {
-  id           BigInt                 @id @default(autoincrement())
+  id           BigInt    @id @default(autoincrement())
   student_id   BigInt
   reason_id    BigInt?
-  description  String?                @db.Text
+  description  String?   @db.Text
   blocked_by   BigInt?
   unblocked_by BigInt?
-  status       String                 @default("blocked")
-  created_at   DateTime?              @default(now())
-  updated_at   DateTime?              @updatedAt
+  status       String    @default("blocked")
+  created_at   DateTime? @default(now())
+  updated_at   DateTime? @updatedAt
 
-  student      students               @relation(fields: [student_id], references: [id])
-  reason       student_block_reasons? @relation(fields: [reason_id], references: [id])
+  student students               @relation(fields: [student_id], references: [id])
+  reason  student_block_reasons? @relation(fields: [reason_id], references: [id])
 }
 
 model student_drop_histories {
@@ -118,7 +131,7 @@ model student_drop_histories {
   created_at DateTime? @default(now())
   updated_at DateTime? @updatedAt
 
-  student    students  @relation(fields: [student_id], references: [id])
+  student students @relation(fields: [student_id], references: [id])
 }
 
 model student_notifications {
@@ -131,7 +144,7 @@ model student_notifications {
   created_at DateTime? @default(now())
   updated_at DateTime? @updatedAt
 
-  student    students  @relation(fields: [student_id], references: [id])
+  student students @relation(fields: [student_id], references: [id])
 }
 
 model daily_quotes {
@@ -181,64 +194,64 @@ model programs {
 }
 
 model sections {
-  id                    BigInt                  @id @default(autoincrement())
-  program_id            BigInt
-  code                  String?                 @unique @db.VarChar(50)
-  name                  String                  @db.VarChar(150)
-  icon                  String?                 @db.VarChar(255)
-  cover_image           String?                 @db.VarChar(255)
-  duration              String?                 @db.VarChar(50)
-  amount                Decimal?                @default(0.00) @db.Decimal(10, 2)
-  priority              Int?                    @default(0)
-  description           String?                 @db.Text
-  duration_in_months    Int?
-  status                String                  @default("Active") @db.VarChar(30)
-  is_demo               Boolean                 @default(false)
-  created_by            BigInt
-  updated_by            BigInt
-  created_at            DateTime?               @default(now())
-  updated_at            DateTime?               @updatedAt
-  program               programs                @relation(fields: [program_id], references: [id])
-  modules               modules[]
+  id                      BigInt                    @id @default(autoincrement())
+  program_id              BigInt
+  code                    String?                   @unique @db.VarChar(50)
+  name                    String                    @db.VarChar(150)
+  icon                    String?                   @db.VarChar(255)
+  cover_image             String?                   @db.VarChar(255)
+  duration                String?                   @db.VarChar(50)
+  amount                  Decimal?                  @default(0.00) @db.Decimal(10, 2)
+  priority                Int?                      @default(0)
+  description             String?                   @db.Text
+  duration_in_months      Int?
+  status                  String                    @default("Active") @db.VarChar(30)
+  is_demo                 Boolean                   @default(false)
+  created_by              BigInt
+  updated_by              BigInt
+  created_at              DateTime?                 @default(now())
+  updated_at              DateTime?                 @updatedAt
+  program                 programs                  @relation(fields: [program_id], references: [id])
+  modules                 modules[]
   program_section_batches program_section_batches[]
 }
 
 model modules {
-  id          BigInt      @id @default(autoincrement())
-  section_id  BigInt
-  name        String      @db.VarChar(150)
-  description String?     @db.Text
-  order       Int         @default(0)
-  status      String      @default("Active") @db.VarChar(30)
-  created_by  BigInt
-  updated_by  BigInt
-  created_at  DateTime?   @default(now())
-  updated_at  DateTime?   @updatedAt
-  section     sections    @relation(fields: [section_id], references: [id])
-  topics      topics[]
+  id                      BigInt                    @id @default(autoincrement())
+  section_id              BigInt
+  name                    String                    @db.VarChar(150)
+  description             String?                   @db.Text
+  order                   Int                       @default(0)
+  status                  String                    @default("Active") @db.VarChar(30)
+  created_by              BigInt
+  updated_by              BigInt
+  created_at              DateTime?                 @default(now())
+  updated_at              DateTime?                 @updatedAt
+  section                 sections                  @relation(fields: [section_id], references: [id])
+  topics                  topics[]
   student_section_modules student_section_modules[]
 }
 
 model topics {
-  id           BigInt        @id @default(autoincrement())
-  module_id    BigInt
-  name         String        @db.VarChar(200)
-  description  String?       @db.Text
-  type         String        @default("video") @db.VarChar(30)
-  cover_image  String?       @db.VarChar(255)
-  file_url     String?       @db.VarChar(500)
-  day_count    Int?          @default(1)
-  priority     Int?          @default(0)
-  content_url  String?       @db.VarChar(500)
-  order        Int           @default(0)
-  status       String        @default("Active") @db.VarChar(30)
-  created_by   BigInt
-  updated_by   BigInt
-  created_at   DateTime?     @default(now())
-  updated_at   DateTime?     @updatedAt
-  module       modules       @relation(fields: [module_id], references: [id])
-  topic_files  topic_files[]
-  topic_assessments topic_assessments[]
+  id                            BigInt                          @id @default(autoincrement())
+  module_id                     BigInt
+  name                          String                          @db.VarChar(200)
+  description                   String?                         @db.Text
+  type                          String                          @default("video") @db.VarChar(30)
+  cover_image                   String?                         @db.VarChar(255)
+  file_url                      String?                         @db.VarChar(500)
+  day_count                     Int?                            @default(1)
+  priority                      Int?                            @default(0)
+  content_url                   String?                         @db.VarChar(500)
+  order                         Int                             @default(0)
+  status                        String                          @default("Active") @db.VarChar(30)
+  created_by                    BigInt
+  updated_by                    BigInt
+  created_at                    DateTime?                       @default(now())
+  updated_at                    DateTime?                       @updatedAt
+  module                        modules                         @relation(fields: [module_id], references: [id])
+  topic_files                   topic_files[]
+  topic_assessments             topic_assessments[]
   student_section_module_topics student_section_module_topics[]
 }
 
@@ -254,20 +267,20 @@ model topic_files {
 }
 
 model topic_assessments {
-  id              BigInt   @id @default(autoincrement())
-  topic_id        BigInt
-  question        String   @db.Text
-  options         Json
-  answer          Json?
-  correct_answer  String?  @db.VarChar(10)
-  marks           Int      @default(1)
-  priority        Int?     @default(1)
-  status          String   @default("Active") @db.VarChar(30)
-  created_by      BigInt?
-  updated_by      BigInt?
-  created_at      DateTime? @default(now())
-  updated_at      DateTime? @updatedAt
-  topic           topics   @relation(fields: [topic_id], references: [id])
+  id                               BigInt                             @id @default(autoincrement())
+  topic_id                         BigInt
+  question                         String                             @db.Text
+  options                          Json
+  answer                           Json?
+  correct_answer                   String?                            @db.VarChar(10)
+  marks                            Int                                @default(1)
+  priority                         Int?                               @default(1)
+  status                           String                             @default("Active") @db.VarChar(30)
+  created_by                       BigInt?
+  updated_by                       BigInt?
+  created_at                       DateTime?                          @default(now())
+  updated_at                       DateTime?                          @updatedAt
+  topic                            topics                             @relation(fields: [topic_id], references: [id])
   student_topic_assessment_answers student_topic_assessment_answers[]
 }
 
@@ -314,68 +327,70 @@ model program_section_batches {
 }
 
 model student_sections {
-  id               BigInt                  @id @default(autoincrement())
-  student_id       BigInt
-  batch_id         BigInt
-  start_date       DateTime?               @db.Date
-  end_date         DateTime?               @db.Date
-  status           String                  @default("Active") @db.VarChar(30)
-  progress_percent Decimal                 @default(0.00) @db.Decimal(5, 2)
-  self_placed      String?                 @db.VarChar(10)
-  created_by       BigInt
-  updated_by       BigInt
-  created_at       DateTime?               @default(now())
-  updated_at       DateTime?               @updatedAt
-  batch            program_section_batches @relation(fields: [batch_id], references: [id])
+  id                      BigInt                    @id @default(autoincrement())
+  student_id              BigInt
+  batch_id                BigInt
+  start_date              DateTime?                 @db.Date
+  end_date                DateTime?                 @db.Date
+  actual_start_date       DateTime?                 @db.Date
+  actual_end_date         DateTime?                 @db.Date
+  status                  String                    @default("Active") @db.VarChar(30)
+  progress_percent        Decimal                   @default(0.00) @db.Decimal(5, 2)
+  self_placed             String?                   @db.VarChar(10)
+  created_by              BigInt
+  updated_by              BigInt
+  created_at              DateTime?                 @default(now())
+  updated_at              DateTime?                 @updatedAt
+  batch                   program_section_batches   @relation(fields: [batch_id], references: [id])
   student_section_modules student_section_modules[]
 
   @@unique([student_id, batch_id])
 }
 
 model student_section_modules {
-  id                          BigInt          @id @default(autoincrement())
-  student_id                  BigInt?
-  student_section_id          BigInt
-  module_id                   BigInt
-  status                      String          @default("Locked") @db.VarChar(30)
-  unlock_requested            Boolean         @default(false)
-  unlock_requested_by         BigInt?
-  unlock_requested_at         DateTime?
-  unlocked_by                 BigInt?
-  unlocked_at                 DateTime?
-  marks_scored                Int?
-  total_marks                 Int?
-  percentage                  Decimal?        @db.Decimal(5, 2)
-  remarks                     String?         @db.Text
-  evaluated_by                BigInt?
-  evaluated_at                DateTime?
-  performance                 String?         @db.VarChar(30)
-  performance_description     String?         @db.Text
-  performance_created_by      BigInt?
-  performance_created_at      DateTime?
-  created_at                  DateTime?       @default(now())
-  updated_at                  DateTime?       @updatedAt
-  student_section             student_sections @relation(fields: [student_section_id], references: [id])
-  module                      modules         @relation(fields: [module_id], references: [id])
+  id                            BigInt                          @id @default(autoincrement())
+  student_id                    BigInt?
+  student_section_id            BigInt
+  module_id                     BigInt
+  status                        String                          @default("Locked") @db.VarChar(30)
+  unlock_requested              Boolean                         @default(false)
+  unlock_requested_by           BigInt?
+  unlock_requested_at           DateTime?
+  unlocked_by                   BigInt?
+  unlocked_at                   DateTime?
+  marks_scored                  Int?
+  total_marks                   Int?
+  percentage                    Decimal?                        @db.Decimal(5, 2)
+  remarks                       String?                         @db.Text
+  evaluated_by                  BigInt?
+  evaluated_at                  DateTime?
+  performance                   String?                         @db.VarChar(30)
+  performance_description       String?                         @db.Text
+  performance_created_by        BigInt?
+  performance_created_at        DateTime?
+  created_at                    DateTime?                       @default(now())
+  updated_at                    DateTime?                       @updatedAt
+  student_section               student_sections                @relation(fields: [student_section_id], references: [id])
+  module                        modules                         @relation(fields: [module_id], references: [id])
   student_section_module_topics student_section_module_topics[]
 
   @@unique([student_section_id, module_id])
 }
 
 model student_section_module_topics {
-  id                          BigInt                  @id @default(autoincrement())
-  student_id                  BigInt
-  student_section_module_id   BigInt
-  topic_id                    BigInt
-  status                      String                  @default("new") @db.VarChar(30)
-  created_by                  BigInt?
-  created_at                  DateTime?               @default(now())
-  topic_started_by            BigInt?
-  topic_started_at            DateTime?
-  topic_last_accessed_at      DateTime?
-  topic_completed_at          DateTime?
-  student_section_module      student_section_modules @relation(fields: [student_section_module_id], references: [id])
-  topic                       topics                  @relation(fields: [topic_id], references: [id])
+  id                        BigInt                  @id @default(autoincrement())
+  student_id                BigInt
+  student_section_module_id BigInt
+  topic_id                  BigInt
+  status                    String                  @default("new") @db.VarChar(30)
+  created_by                BigInt?
+  created_at                DateTime?               @default(now())
+  topic_started_by          BigInt?
+  topic_started_at          DateTime?
+  topic_last_accessed_at    DateTime?
+  topic_completed_at        DateTime?
+  student_section_module    student_section_modules @relation(fields: [student_section_module_id], references: [id])
+  topic                     topics                  @relation(fields: [topic_id], references: [id])
 }
 
 model program_extensions {
@@ -391,32 +406,45 @@ model program_extensions {
   updated_at         DateTime? @updatedAt
 }
 
+model student_extension_requests {
+  id         BigInt    @id @default(autoincrement())
+  student_id BigInt
+  batch_id   BigInt
+  status     String    @default("new") @db.VarChar(30)
+  updated_by BigInt?
+  created_at DateTime? @default(now())
+  updated_at DateTime? @updatedAt
+
+  @@index([student_id])
+  @@index([batch_id])
+}
+
 model institution_users {
-  id                       BigInt            @id @default(autoincrement())
+  id                       BigInt                @id @default(autoincrement())
   role_id                  BigInt
-  first_name               String            @db.VarChar(50)
-  last_name                String            @db.VarChar(50)
+  first_name               String                @db.VarChar(50)
+  last_name                String                @db.VarChar(50)
   gender                   String
-  date_of_birth            DateTime?         @db.Date
-  mobile_no                String?           @db.VarChar(15)
-  address                  String?           @db.Text
-  location                 String?           @db.VarChar(100)
-  pincode                  String?           @db.VarChar(10)
-  state                    String?           @db.VarChar(50)
-  email                    String            @unique @db.VarChar(100)
-  username                 String            @unique @db.VarChar(50)
-  password                 String            @db.VarChar(255)
-  profile_pic              String?           @db.VarChar(150)
-  qualification            String?           @db.VarChar(100)
+  date_of_birth            DateTime?             @db.Date
+  mobile_no                String?               @db.VarChar(15)
+  address                  String?               @db.Text
+  location                 String?               @db.VarChar(100)
+  pincode                  String?               @db.VarChar(10)
+  state                    String?               @db.VarChar(50)
+  email                    String                @unique @db.VarChar(100)
+  username                 String                @unique @db.VarChar(50)
+  password                 String                @db.VarChar(255)
+  profile_pic              String?               @db.VarChar(150)
+  qualification            String?               @db.VarChar(100)
   last_login_on            DateTime?
-  status                   String            @default("Active")
-  forgot_pass_token        String?           @db.VarChar(255)
+  status                   String                @default("Active")
+  forgot_pass_token        String?               @db.VarChar(255)
   forgot_pass_token_expiry DateTime?
   created_by               BigInt
   updated_by               BigInt
   created_at               DateTime?
   updated_at               DateTime?
-  role                     institution_roles @relation(fields: [role_id], references: [id])
+  role                     institution_roles     @relation(fields: [role_id], references: [id])
   admin_notifications      admin_notifications[]
   forwarded_tickets        student_tickets[]
 }

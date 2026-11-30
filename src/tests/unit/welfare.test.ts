@@ -17,6 +17,11 @@ import { CreateStudentReportUseCase } from '../../modules/welfare/application/us
 import { ListStudentReportsUseCase } from '../../modules/welfare/application/use-cases/reports/ListStudentReportsUseCase';
 import { GetReportHeadsUseCase } from '../../modules/welfare/application/use-cases/reports/GetReportHeadsUseCase';
 import { DeleteStudentReportUseCase } from '../../modules/welfare/application/use-cases/reports/DeleteStudentReportUseCase';
+import { createStudentReportSchema } from '../../modules/welfare/application/dto/StudentReportDTO';
+import {
+  CANONICAL_REPORT_HEADS,
+  StudentReportHeadType,
+} from '../../modules/welfare/domain/enums/StudentReportHeadType';
 import { ForbiddenError } from '../../shared/errors/ForbiddenError';
 import { NotFoundError } from '../../shared/errors/NotFoundError';
 import { AppError } from '../../shared/errors/AppError';
@@ -309,7 +314,7 @@ describe('Welfare Module Unit Tests', () => {
 
     const dummyHead = new StudentReportHead({
       id: 4,
-      name: 'Attendance Issue',
+      name: StudentReportHeadType.WELCOME_CALL,
       status: 'active',
       createdBy: 1,
       updatedBy: 1,
@@ -317,7 +322,34 @@ describe('Welfare Module Unit Tests', () => {
       updatedAt: new Date('2026-11-25T10:00:00.000Z'),
     });
 
-    it('CreateStudentReportUseCase validates references and returns enriched DTO', async () => {
+    it('createStudentReportSchema normalizes canonical enum values and rejects unknown heads', () => {
+      const welcome = createStudentReportSchema.parse({
+        student_id: 10,
+        report_head: 'welcome call',
+        description: 'Initial call',
+      });
+      expect(welcome.report_head).toBe(StudentReportHeadType.WELCOME_CALL);
+
+      const service = createStudentReportSchema.parse({
+        student_id: 10,
+        report_head: 'service call',
+      });
+      expect(service.report_head).toBe(StudentReportHeadType.SERVICE_CALL);
+
+      const review = createStudentReportSchema.parse({
+        student_id: 10,
+        report_head: 'module wise review',
+      });
+      expect(review.report_head).toBe(StudentReportHeadType.MODULE_WISE_REVIEW);
+
+      const invalid = createStudentReportSchema.safeParse({
+        student_id: 10,
+        report_head: 'invalid head',
+      });
+      expect(invalid.success).toBe(false);
+    });
+
+    it('CreateStudentReportUseCase allows Admin and batch-scoped Instructor/Tutor using enum or ID', async () => {
       const reportRepo: IStudentReportRepository = {
         create: vi.fn().mockResolvedValue(dummyReport),
         findById: vi.fn(),
@@ -325,6 +357,9 @@ describe('Welfare Module Unit Tests', () => {
         findAll: vi.fn(),
         findByStudentIds: vi.fn(),
         findActiveHeads: vi.fn(),
+        findHeadById: vi.fn().mockResolvedValue(dummyHead),
+        findHeadByName: vi.fn().mockResolvedValue(dummyHead),
+        ensureDefaultHeads: vi.fn().mockResolvedValue(undefined),
       };
       const mockPrisma = {
         students: {
@@ -337,38 +372,57 @@ describe('Welfare Module Unit Tests', () => {
             status: 'Active',
           }),
         },
-        student_report_heads: {
-          findUnique: vi.fn().mockResolvedValue({
-            id: BigInt(4),
-            name: 'Attendance Issue',
-            status: 'active',
-          }),
+        program_section_batches: {
+          findMany: vi.fn().mockResolvedValue([{ id: BigInt(7) }]),
+        },
+        student_sections: {
+          findMany: vi.fn().mockResolvedValue([{ student_id: BigInt(10) }]),
         },
         institution_users: {
           findUnique: vi.fn().mockResolvedValue({
             id: BigInt(3),
             first_name: 'Sarah',
-            last_name: 'Tutor',
+            last_name: 'Instructor',
             email: 'sarah@knovista.com',
             mobile_no: null,
-            role: { name: 'Tutor' },
+            role: { name: 'Instructor' },
           }),
         },
       } as unknown as PrismaClient;
 
       const useCase = new CreateStudentReportUseCase(reportRepo, mockPrisma);
-      const created = await useCase.execute(
-        { student_id: 10, report_head_id: 4, description: 'Late submission warning' },
-        3,
+      const createdByInstructor = await useCase.execute(
+        { student_id: 10, report_head: StudentReportHeadType.WELCOME_CALL, description: 'Welcome call done' },
+        { id: 3, type: 'institution_user', role: 'Instructor' },
       );
 
-      expect(created.id).toBe(21);
-      expect(created.report_head).toBe('Attendance Issue');
-      expect(created.created_by?.mobile_no).toBeNull();
-      expect(created.created_by?.role).toBe('Tutor');
+      expect(createdByInstructor.id).toBe(21);
+      expect(createdByInstructor.report_head).toBe('Welcome Call');
+      expect(createdByInstructor.created_by?.role).toBe('Instructor');
+      expect(reportRepo.ensureDefaultHeads).toHaveBeenCalledWith(CANONICAL_REPORT_HEADS);
+
+      const createdByAdmin = await useCase.execute(
+        { student_id: 10, report_head_id: 4, description: 'Admin review' },
+        { id: 1, type: 'institution_user', role: 'Admin' },
+      );
+      expect(createdByAdmin.report_head).toBe('Welcome Call');
+
+      await expect(
+        useCase.execute(
+          { student_id: 999, report_head_id: 4, description: 'Out of batch' },
+          { id: 3, type: 'institution_user', role: 'Instructor' },
+        ),
+      ).rejects.toThrow(ForbiddenError);
+
+      await expect(
+        useCase.execute(
+          { student_id: 10, report_head_id: 4, description: 'Unauthorized role' },
+          { id: 8, type: 'institution_user', role: 'Sales Analyst' },
+        ),
+      ).rejects.toThrow(ForbiddenError);
     });
 
-    it('GetReportHeadsUseCase, ListStudentReportsUseCase, and DeleteStudentReportUseCase work properly', async () => {
+    it('GetReportHeadsUseCase, ListStudentReportsUseCase, and DeleteStudentReportUseCase enforce rules properly', async () => {
       const reportRepo: IStudentReportRepository = {
         create: vi.fn(),
         findById: vi.fn().mockResolvedValue(dummyReport),
@@ -376,6 +430,9 @@ describe('Welfare Module Unit Tests', () => {
         findAll: vi.fn().mockResolvedValue([dummyReport]),
         findByStudentIds: vi.fn().mockResolvedValue([dummyReport]),
         findActiveHeads: vi.fn().mockResolvedValue([dummyHead]),
+        findHeadById: vi.fn().mockResolvedValue(dummyHead),
+        findHeadByName: vi.fn().mockResolvedValue(dummyHead),
+        ensureDefaultHeads: vi.fn().mockResolvedValue(undefined),
       };
       const mockPrisma = {
         students: {
@@ -390,33 +447,46 @@ describe('Welfare Module Unit Tests', () => {
           ]),
         },
         student_report_heads: {
-          findMany: vi.fn().mockResolvedValue([{ id: BigInt(4), name: 'Attendance Issue' }]),
+          findMany: vi.fn().mockResolvedValue([{ id: BigInt(4), name: 'Welcome Call' }]),
         },
         institution_users: {
           findMany: vi.fn().mockResolvedValue([
             {
               id: BigInt(3),
               first_name: 'Sarah',
-              last_name: 'Tutor',
+              last_name: 'Instructor',
               email: 'sarah@knovista.com',
               mobile_no: null,
-              role: { name: 'Tutor' },
+              role: { name: 'Instructor' },
             },
           ]),
+        },
+        program_section_batches: {
+          findMany: vi.fn().mockResolvedValue([{ id: BigInt(7) }]),
+        },
+        student_sections: {
+          findMany: vi.fn().mockResolvedValue([{ student_id: BigInt(10) }]),
         },
       } as unknown as PrismaClient;
 
       const headsUseCase = new GetReportHeadsUseCase(reportRepo);
       const heads = await headsUseCase.execute();
+      expect(reportRepo.ensureDefaultHeads).toHaveBeenCalledWith(CANONICAL_REPORT_HEADS);
       expect(heads).toHaveLength(1);
-      expect(heads[0]?.name).toBe('Attendance Issue');
+      expect(heads[0]?.name).toBe('Welcome Call');
 
       const listUseCase = new ListStudentReportsUseCase(reportRepo, mockPrisma);
       const filtered = await listUseCase.execute(
         { id: 1, type: 'institution_user', role: 'Admin' },
-        { role: 'Tutor' },
+        { role: 'Instructor', reportHead: StudentReportHeadType.WELCOME_CALL },
       );
       expect(filtered).toHaveLength(1);
+
+      const instructorList = await listUseCase.execute(
+        { id: 3, type: 'institution_user', role: 'Instructor' },
+        {},
+      );
+      expect(instructorList).toHaveLength(1);
 
       const nonMatching = await listUseCase.execute(
         { id: 1, type: 'institution_user', role: 'Admin' },
@@ -425,7 +495,11 @@ describe('Welfare Module Unit Tests', () => {
       expect(nonMatching).toHaveLength(0);
 
       const deleteUseCase = new DeleteStudentReportUseCase(reportRepo);
-      await deleteUseCase.execute(21, 1);
+      await expect(
+        deleteUseCase.execute(21, { id: 3, type: 'institution_user', role: 'Instructor' }),
+      ).rejects.toThrow(ForbiddenError);
+
+      await deleteUseCase.execute(21, { id: 1, type: 'institution_user', role: 'Admin' });
       expect(reportRepo.softDelete).toHaveBeenCalledWith(21, 1);
 
       reportRepo.findById = vi.fn().mockResolvedValue(
@@ -441,7 +515,9 @@ describe('Welfare Module Unit Tests', () => {
           updatedAt: new Date(),
         }),
       );
-      await expect(deleteUseCase.execute(21, 1)).rejects.toThrow(NotFoundError);
+      await expect(
+        deleteUseCase.execute(21, { id: 1, type: 'institution_user', role: 'Admin' }),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 });

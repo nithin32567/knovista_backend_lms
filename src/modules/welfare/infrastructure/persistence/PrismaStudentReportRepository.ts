@@ -94,11 +94,65 @@ export class PrismaStudentReportRepository implements IStudentReportRepository {
 
   async findActiveHeads(): Promise<StudentReportHead[]> {
     const records = await this.prisma.student_report_heads.findMany({
-      where: { status: { not: 'deleted' } },
+      where: { status: { notIn: ['deleted', 'Deleted', 'inactive', 'Inactive'] } },
       orderBy: { name: 'asc' },
     });
 
     return records.map((r) => this.mapHeadToDomain(r));
+  }
+
+  async findHeadById(id: number): Promise<StudentReportHead | null> {
+    const record = await this.prisma.student_report_heads.findUnique({
+      where: { id: BigInt(id) },
+    });
+
+    return record ? this.mapHeadToDomain(record) : null;
+  }
+
+  async findHeadByName(name: string): Promise<StudentReportHead | null> {
+    const record = await this.prisma.student_report_heads.findFirst({
+      where: {
+        name,
+        status: { notIn: ['deleted', 'Deleted', 'inactive', 'Inactive'] },
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    return record ? this.mapHeadToDomain(record) : null;
+  }
+
+  async ensureDefaultHeads(names: readonly string[]): Promise<void> {
+    const existing = await this.prisma.student_report_heads.findMany({
+      where: { status: { notIn: ['deleted', 'Deleted'] } },
+      select: { name: true },
+    });
+
+    const existingNames = new Set(existing.map((item) => item.name.trim().toLowerCase()));
+    const missingNames = names.filter((name) => !existingNames.has(name.trim().toLowerCase()));
+
+    if (missingNames.length === 0) {
+      return;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const current = await tx.student_report_heads.findMany({
+        where: { status: { notIn: ['deleted', 'Deleted'] } },
+        select: { name: true },
+      });
+      const currentSet = new Set(current.map((item) => item.name.trim().toLowerCase()));
+
+      for (const name of missingNames) {
+        if (!currentSet.has(name.trim().toLowerCase())) {
+          await tx.student_report_heads.create({
+            data: {
+              name,
+              status: 'active',
+            },
+          });
+          currentSet.add(name.trim().toLowerCase());
+        }
+      }
+    });
   }
 
   private buildWhereClause(filters: ListReportsFilters): Prisma.student_reportsWhereInput {

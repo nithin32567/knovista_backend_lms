@@ -17,6 +17,7 @@ import { StaffAuthController } from '../controllers/StaffAuthController';
 import { validateRequest } from '../../../../shared/middleware/validateRequest';
 import { authenticate } from '../../../../shared/middleware/authenticate';
 import { authRateLimiter } from '../../../../shared/middleware/rateLimiter';
+import { NodemailerPasswordResetMailer } from '../../infrastructure/email/NodemailerPasswordResetMailer';
 import {
   StudentLoginSchema,
   StudentRegisterSchema,
@@ -36,7 +37,7 @@ export function createAuthRouter(): Router {
   const studentLoginUseCase = new StudentLoginUseCase(studentRepo);
   const studentRegisterUseCase = new StudentRegisterUseCase(studentRepo);
   const getStudentProfileUseCase = new GetStudentProfileUseCase(studentRepo);
-  const forgotPasswordUseCase = new ForgotPasswordUseCase(studentRepo, passwordResetRepo);
+  const forgotPasswordUseCase = new ForgotPasswordUseCase(studentRepo, passwordResetRepo, new NodemailerPasswordResetMailer());
   const resetPasswordUseCase = new ResetPasswordUseCase(passwordResetRepo);
   const changePasswordUseCase = new ChangePasswordUseCase(studentRepo);
 

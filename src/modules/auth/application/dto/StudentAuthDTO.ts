@@ -39,7 +39,8 @@ export const ForgotPasswordSchema = z.object({
 export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
 
 export const ResetPasswordSchema = z.object({
-  token: z.string().min(1, 'Reset token is required'),
+  email: z.string().email('A valid email address is required'),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must contain six digits'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   password_confirmation: z.string().min(1, 'Password confirmation is required'),
 }).refine((data) => data.password === data.password_confirmation, {

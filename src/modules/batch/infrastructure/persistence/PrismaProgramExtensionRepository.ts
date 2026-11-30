@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { IProgramExtensionRepository, CreateExtensionData, UpdateExtensionData } from '../../domain/repositories/IProgramExtensionRepository';
 import { ProgramExtension, ProgramExtensionProps } from '../../domain/entities/ProgramExtension';
+import { AppError } from '../../../../shared/errors/AppError';
 
 export class PrismaProgramExtensionRepository implements IProgramExtensionRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -57,6 +58,33 @@ export class PrismaProgramExtensionRepository implements IProgramExtensionReposi
       },
     });
     return this.mapToDomain(record);
+  }
+
+  async reviewPending(id: number, data: UpdateExtensionData): Promise<ProgramExtension | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.program_extensions.findUnique({ where: { id: BigInt(id) } });
+      if (!existing) return null;
+      if (existing.status !== 'Pending') {
+        throw new AppError('Extension request has already been reviewed', 409, 'EXTENSION_ALREADY_REVIEWED');
+      }
+      const changed = await tx.program_extensions.updateMany({
+        where: { id: BigInt(id), status: 'Pending' },
+        data: { status: data.status, reviewed_by: BigInt(data.reviewedBy), reviewed_at: new Date() },
+      });
+      if (changed.count !== 1) {
+        throw new AppError('Extension request has already been reviewed', 409, 'EXTENSION_ALREADY_REVIEWED');
+      }
+      if (data.status === 'Approved') {
+        const section = await tx.student_sections.findUnique({ where: { id: existing.student_section_id } });
+        if (section?.end_date) {
+          const nextEndDate = new Date(section.end_date);
+          nextEndDate.setMonth(nextEndDate.getMonth() + existing.extension_months);
+          await tx.student_sections.update({ where: { id: section.id }, data: { end_date: nextEndDate, updated_by: BigInt(data.reviewedBy) } });
+        }
+      }
+      const reviewed = await tx.program_extensions.findUnique({ where: { id: BigInt(id) } });
+      return reviewed ? this.mapToDomain(reviewed) : null;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   private mapToDomain(raw: {

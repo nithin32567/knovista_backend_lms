@@ -1,40 +1,35 @@
 import { IProgramExtensionRepository, UpdateExtensionData } from '../../../domain/repositories/IProgramExtensionRepository';
-import { IStudentSectionRepository, UpdateStudentSectionData } from '../../../domain/repositories/IStudentSectionRepository';
+import { IStudentSectionRepository } from '../../../domain/repositories/IStudentSectionRepository';
 import { UpdateExtensionInput } from '../../dto/ProgramExtensionDTO';
 import { NotFoundError } from '../../../../../shared/errors/NotFoundError';
 
 export class UpdateExtensionUseCase {
   constructor(
     private readonly extensionRepository: IProgramExtensionRepository,
-    private readonly studentSectionRepository: IStudentSectionRepository
+    private readonly studentSectionRepository?: IStudentSectionRepository
   ) {}
 
   async execute(id: number, input: UpdateExtensionInput, reviewerId: number) {
-    const existing = await this.extensionRepository.findById(id);
-    if (!existing) {
-      throw new NotFoundError('Extension request not found');
-    }
-
+    const status = input.status === 'accepted' ? 'Approved' : input.status === 'rejected' ? 'Rejected' : input.status;
     const updateData: UpdateExtensionData = {
-      status: input.status,
+      status,
       reviewedBy: reviewerId,
     };
 
-    const updated = await this.extensionRepository.update(id, updateData);
+    const updated = this.extensionRepository.reviewPending
+      ? await this.extensionRepository.reviewPending(id, updateData)
+      : await this.extensionRepository.update(id, updateData);
     if (!updated) {
       throw new NotFoundError('Extension request not found');
     }
 
-    if (input.status === 'Approved') {
-      const studentSection = await this.studentSectionRepository.findById(existing.studentSectionId);
-      if (studentSection && studentSection.endDate) {
-        const newEndDate = new Date(studentSection.endDate);
-        newEndDate.setMonth(newEndDate.getMonth() + existing.extensionMonths);
-        const sectionUpdate: UpdateStudentSectionData = {
-          endDate: newEndDate,
-          updatedBy: reviewerId,
-        };
-        await this.studentSectionRepository.update(studentSection.id, sectionUpdate);
+    if (!this.extensionRepository.reviewPending && status === 'Approved' && this.studentSectionRepository) {
+      const extension = await this.extensionRepository.findById(id);
+      const section = extension ? await this.studentSectionRepository.findById(extension.studentSectionId) : null;
+      if (extension && section?.endDate) {
+        const nextEndDate = new Date(section.endDate);
+        nextEndDate.setMonth(nextEndDate.getMonth() + extension.extensionMonths);
+        await this.studentSectionRepository.update(section.id, { endDate: nextEndDate, updatedBy: reviewerId });
       }
     }
 

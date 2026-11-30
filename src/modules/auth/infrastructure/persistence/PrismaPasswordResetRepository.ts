@@ -24,11 +24,11 @@ export class PrismaPasswordResetRepository implements IPasswordResetRepository {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
-  async resetStudentPassword(token: string, passwordHash: string): Promise<boolean> {
-    const digest = this.hashToken(token);
+  async resetStudentPassword(email: string, otp: string, passwordHash: string): Promise<boolean> {
+    const digest = this.hashToken(otp);
     return this.prisma.$transaction(async (tx) => {
       const reset = await tx.password_reset_tokens.findUnique({ where: { token: digest } });
-      if (!reset || reset.guard !== 'student') return false;
+      if (!reset || reset.guard !== 'student' || reset.email.toLowerCase() !== email.toLowerCase()) return false;
       const consumed = await tx.password_reset_tokens.deleteMany({
         where: { id: reset.id, token: digest, expires_at: { gt: new Date() } },
       });

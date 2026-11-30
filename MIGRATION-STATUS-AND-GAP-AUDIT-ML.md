@@ -1,5 +1,7 @@
 # Knovista backend migration — ചെയ്തതും ബാക്കിയുള്ളതും
 
+> **2026-11-30-ലെ പുതുക്കിയ കുറിപ്പ്:** ഈ റിപ്പോർട്ടിലെ പഴയ API എണ്ണവും SEC/FUN കണ്ടെത്തലുകളിൽ ചിലതും ഇപ്പോഴത്തെ source code-ുമായി പൊരുത്തപ്പെടുന്നില്ല. ഏറ്റവും പുതിയ പരിശോധനയും തിരുത്തലുകളും താഴെയുള്ള “2026-11-30-ലെ source code പുനഃപരിശോധന” ഭാഗത്ത് കാണുക. പഴയ എണ്ണങ്ങൾ migration പുരോഗതി അളക്കാൻ ഉപയോഗിക്കരുത്.
+
 **പരിശോധന തീയതി: 26 നവംബർ 2026** · Laravel → Express / TypeScript
 
 ഈ റിപ്പോർട്ട് മൂന്ന് ചോദ്യങ്ങൾക്ക് ഉത്തരം നൽകുന്നു: **എന്തൊക്കെ ചെയ്തിട്ടുണ്ട്? എന്തൊക്കെ ബാക്കിയുണ്ട്? ആദ്യം എന്ത് ശരിയാക്കണം?**
@@ -15,8 +17,8 @@
 5. [പ്രവർത്തനത്തിലും code ഘടനയിലുമുള്ള പ്രശ്നങ്ങൾ — 19 കണ്ടെത്തലുകൾ](#functional)
 6. [ജോലികൾ ഏത് ക്രമത്തിൽ പൂർത്തിയാക്കണം?](#roadmap)
 7. [ഡെവലപ്പർമാർക്കുള്ള വിശദാംശങ്ങൾ: fields, keys, database](#technical)
-8. [മുഴുവൻ API പട്ടിക: ബാക്കിയുള്ള 115 + matching ഉള്ള 82](#api-inventory)
-9. [പരിശോധനയുടെ പരിധി, തെളിവുകൾ, ശേഷിക്കുന്ന tests](#verification)അനുമതി
+8. [മുഴുവൻ API പട്ടിക: മുൻപത്തെ താരതമ്യത്തിൽ ബാക്കിയെന്ന് കണ്ടെത്തിയ API-കൾ](#api-inventory)
+9. [പരിശോധനയുടെ പരിധി, തെളിവുകൾ, ശേഷിക്കുന്ന tests](#verification)
 
 <a id="overview"></a>
 
@@ -2808,3 +2810,35 @@ Cutover acceptance:
 </details>
 
 [ഉള്ളടക്കത്തിലേക്ക് മടങ്ങുക](#overview)
+
+## 2026-11-30-ലെ source code പുനഃപരിശോധന
+
+ഈ പരിശോധനയിൽ Laravel-ലെ routes/controllers, Express-ലെ routes/use cases/repositories/Prisma schema, student/admin frontend-ലെ login, extension API calls എന്നിവ source code-ുമായി താരതമ്യം ചെയ്തു. Production database, SMTP service, പ്രവർത്തിക്കുന്ന API, frontend runtime എന്നിവ പരിശോധിച്ചിട്ടില്ല.
+
+### Routes, permissions, data ownership: നിലവിലെ കണ്ടെത്തലുകൾ
+
+- പഴയ audit-ലെ `82/115`, backlog-ലെ `86/111` എന്നീ route എണ്ണങ്ങൾ നിലവിലെ source code ഉപയോഗിച്ച് വീണ്ടും കണക്കാക്കി സ്ഥിരീകരിച്ചിട്ടില്ല. API പട്ടികയിൽ ഇല്ലെന്ന് പറയുന്ന `/api/student/getStudentSections`, `/api/student/getStudentSectionDetails` routes Express batch router-ൽ രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്. പുതിയ കണക്ക് വരുന്നതുവരെ route എണ്ണങ്ങൾ സ്ഥിരീകരിക്കാത്തതായി കാണണം.
+- Student admin password reset route-ന് institution-user authentication-ും Admin/Team Lead role-ും ആവശ്യമാണ്. Student-ന്റെ സ്വന്തം password recovery വേറിട്ട OTP flow ആണ്; email, OTP എന്നിവ പൊരുത്തപ്പെടണം.
+- Progress completion, module unlock എന്നിവയിൽ token-ിലുള്ള student ID പരിശോധിക്കുന്നു. Assessment സൂക്ഷിക്കുമ്പോഴും student ID പൊരുത്തം പരിശോധിച്ച് marks server-ൽ കണക്കാക്കുന്നു. Module performance സ്വന്തം ID-ക്കോ Admin/Team Lead-നോ മാത്രമാണ് ലഭിക്കുക.
+- Student list-ൽ Sales Analyst-ന് സ്വന്തം സൃഷ്ടിച്ച students മാത്രം; Tutor/Quality Analyst/Placement Officer-ന് assigned batch-കളിലെ students മാത്രം കാണാം. Finance, curriculum മാറ്റങ്ങൾക്ക് Admin/Team Lead role check ഉണ്ട്.
+- ബാക്കി access-control ജോലി: hard-coded permission പട്ടികയെ യഥാർത്ഥ role permission-ുമായി ബന്ധിപ്പിക്കുക; staff route-കളുടെ resource/batch പരിധി പരിശോധിക്കുക; staging-ൽ anonymous, തെറ്റായ role, തെറ്റായ owner എന്നീ സാഹചര്യങ്ങൾ പരീക്ഷിക്കുക.
+
+### Code-ൽ വരുത്തിയ തിരുത്തലുകൾ
+
+- Password recovery ഇപ്പോൾ ആറക്ക OTP email വഴി അയയ്ക്കുന്നു. OTP database-ൽ hash ആയി സൂക്ഷിക്കും; 10 മിനിറ്റിന് ശേഷം കാലാവധി കഴിയും; email-നോട് പൊരുത്തപ്പെടുത്തി ഒരിക്കൽ മാത്രം ഉപയോഗിക്കാം. API OTP തിരികെ നൽകില്ല, അക്കൗണ്ട് ഉണ്ടോ എന്നും വെളിപ്പെടുത്തില്ല.
+- Extension review `Pending` അപേക്ഷയ്ക്ക് ഒരിക്കൽ മാത്രം അനുവദിക്കുന്നു. Status-ഉം enrollment end-date-ഉം ഒരേ transaction-ൽ മാറും. വീണ്ടും review ചെയ്താൽ `409` ലഭിക്കും. Admin frontend വിളിക്കുന്ന `POST /program-extensions/:id/change-status` route ചേർത്തു.
+- Student login-ൽ profile ചിത്രം, ജനനത്തീയതി, തീയതി പരിധിക്കുള്ള poster-ുകൾ, `sections.is_demo`-ൽ നിന്നുള്ള `intern_type` എന്നിവ ലഭിക്കും. എല്ലാ enrollment-കളുടെയും കാലാവധി കഴിഞ്ഞാൽ login അനുവദിക്കില്ല.
+- Dashboard-ൽ actual ആരംഭ/അവസാന തീയതികൾ expected തീയതികളിൽ നിന്ന് വേർതിരിച്ച് വായിക്കും.
+- Prisma schema-യിലും പുതിയ migration-ലും poster, extension request, actual തീയതി fields, baseline-ൽ ഇല്ലാതിരുന്ന ഒൻപത് welfare/daily-quote പട്ടികകൾ, ആവശ്യമായ columns എന്നിവ ചേർത്തു.
+
+### ബാക്കി നിൽക്കുന്ന വ്യത്യാസങ്ങളും അപകടസാധ്യതകളും
+
+- പഴയ Laravel student extension contract-ൽ `POST /program-extensions`-ന് student token, `batch_id` വേണം; student സ്വന്തം അപേക്ഷ `GET /student/program-extensions` വഴി കാണും; staff `POST /:id/change-status` വഴി `new/accepted/rejected/completed` status മാറ്റും. Laravel ഇത് `student_extension_requests` പട്ടികയിൽ സൂക്ഷിക്കുന്നു. Express-ലെ നിലവിലെ request creation ഇപ്പോഴും `program_extensions` പട്ടികയിൽ `student_section_id/reason/extension_months`, `Pending/Approved/Rejected` ഘടനയാണ് ഉപയോഗിക്കുന്നത്. Prisma model, migration എന്നിവ ചേർത്തിട്ടുണ്ടെങ്കിലും student request സൃഷ്ടിക്കൽ/list ചെയ്യൽ പഴയ contract-നോട് പൂർണ്ണമായി പൊരുത്തപ്പെടുത്തിയിട്ടില്ല. ഇത് ബാക്കി ജോലിയായി തുടരുന്നു.
+- SMTP integration code ചേർത്തു. Email യഥാർത്ഥത്തിൽ എത്തുന്നുണ്ടോ എന്ന് SMTP provider ക്രമീകരിച്ച് test inbox-ൽ പരിശോധിക്കണം.
+- `placement_percentage` Laravel source-ലും സ്ഥിരമായി `0` ആണ്; `information_message` ശൂന്യമാണ്. കണക്കാക്കാനുള്ള business rule കണ്ടെത്തിയിട്ടില്ലാത്തതിനാൽ പുതിയ മൂല്യം അനുമാനിച്ച് ചേർത്തിട്ടില്ല.
+- Migration-ൽ പട്ടികകളും columns-ഉം ചേർത്തിട്ടുണ്ട്; എന്നാൽ MySQL-ൽ പ്രവർത്തിപ്പിച്ച് പരിശോധിച്ചിട്ടില്ല. Production database-ൽ ഇവയിൽ ചിലത് നേരത്തെ സൃഷ്ടിച്ചിട്ടുണ്ടാകാം. അതിനാൽ deploy ചെയ്യുന്നതിന് മുമ്പ് നിലവിലെ database താരതമ്യം ചെയ്ത് duplicate മാറ്റങ്ങൾ ഒഴിവാക്കണം.
+- Prisma-യിൽ 29 models ഉണ്ട്; Laravel-ൽ 59 tables ഉണ്ട്. ഈ migration നിലവിലെ Express schema-യും login/extension-ന് ആവശ്യമായ വിവരങ്ങളും മാത്രമാണ് ഉൾക്കൊള്ളുന്നത്. Certificates, placement, chat, addon courses, Zoom തുടങ്ങിയ എല്ലാ Laravel പട്ടികകളും ഇതിൽ ചേർത്തിട്ടില്ല.
+
+### Placement ശതമാനം
+
+`placement_percentage: 0` എന്നത് Express migration-ൽ ഉണ്ടായ regression അല്ല. Laravel-ലെ `StudentSectionController.getStudentDashboard`-ഉം സ്ഥിരമായി `0` ആണ് നൽകുന്നത്. അതിനാൽ ഇതിനെ പഴയ backend-ൽ നിന്നുള്ള placeholder ആയി രേഖപ്പെടുത്തി. കണക്കാക്കാനുള്ള business rule ലഭിക്കുന്നതുവരെ ഊഹിച്ച് മാറ്റില്ല.

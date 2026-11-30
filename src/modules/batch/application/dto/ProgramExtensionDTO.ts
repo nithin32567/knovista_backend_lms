@@ -9,7 +9,7 @@ export const CreateExtensionSchema = z.object({
 export type CreateExtensionInput = z.infer<typeof CreateExtensionSchema>;
 
 export const UpdateExtensionSchema = z.object({
-  status: z.enum(['Approved', 'Rejected']),
+  status: z.enum(['Approved', 'Rejected', 'accepted', 'rejected']),
 });
 
 export type UpdateExtensionInput = z.infer<typeof UpdateExtensionSchema>;

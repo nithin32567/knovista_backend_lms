@@ -12,6 +12,8 @@ export interface StudentProps {
   lastLoginOn: Date | null;
   createdAt: Date | null;
   updatedAt: Date | null;
+  profilePic?: string | null;
+  dateOfBirth?: Date | null;
 }
 
 export class Student {
@@ -72,6 +74,9 @@ export class Student {
   get updatedAt(): Date | null {
     return this.props.updatedAt;
   }
+
+  get profilePic(): string | null { return this.props.profilePic ?? null; }
+  get dateOfBirth(): Date | null { return this.props.dateOfBirth ?? null; }
 
   public isBlocked(): boolean {
     return this.props.status === 'Blocked';

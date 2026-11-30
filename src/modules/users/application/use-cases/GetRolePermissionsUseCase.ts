@@ -65,7 +65,7 @@ export class GetRolePermissionsUseCase {
       ];
     }
 
-    if (normalizedRole === 'tutor') {
+    if (normalizedRole === 'tutor' || normalizedRole === 'instructor') {
       return [
         'interns.view',
         'programs.view',

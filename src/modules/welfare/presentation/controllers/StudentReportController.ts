@@ -32,7 +32,7 @@ export class StudentReportController {
         return;
       }
 
-      const result = await this.createStudentReportUseCase.execute(parsed.data, req.user.id);
+      const result = await this.createStudentReportUseCase.execute(parsed.data, req.user);
       sendSuccess(res, result, 'Student report created successfully', 201);
     } catch (error) {
       next(error);
@@ -55,6 +55,7 @@ export class StudentReportController {
       const reports = await this.listStudentReportsUseCase.execute(req.user, {
         studentId: parsed.data.student_id,
         reportHeadId: parsed.data.report_head_id,
+        reportHead: parsed.data.report_head,
         dateFrom: parsed.data.date_from,
         dateTo: parsed.data.date_to,
         role: parsed.data.role,
@@ -88,7 +89,7 @@ export class StudentReportController {
         return;
       }
 
-      await this.deleteStudentReportUseCase.execute(paramsParsed.data.id, req.user.id);
+      await this.deleteStudentReportUseCase.execute(paramsParsed.data.id, req.user);
       sendSuccess(res, undefined, 'Report deleted successfully');
     } catch (error) {
       next(error);

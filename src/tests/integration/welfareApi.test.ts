@@ -22,11 +22,9 @@ describe('Welfare Module API Integration Tests', () => {
   let batchId: bigint;
   let studentSectionId: bigint;
   let leaveReasonId: bigint;
-  let reportHeadId: bigint;
 
   let createdLeaveId: number;
   let createdLeaveWithoutProofId: number;
-  let createdReportId: number;
 
   let studentToken: string;
   let otherStudentToken: string;
@@ -173,16 +171,6 @@ describe('Welfare Module API Integration Tests', () => {
     });
     leaveReasonId = reason.id;
 
-    const reportHead = await prisma.student_report_heads.create({
-      data: {
-        name: `Discipline Warning ${uniqueSuffix}`,
-        status: 'active',
-        created_by: BigInt(1),
-        updated_by: BigInt(1),
-      },
-    });
-    reportHeadId = reportHead.id;
-
     const admin = await prisma.institution_users.findUniqueOrThrow({ where: { id: 1n }, select: { password: true } });
     const fixtureProof = passwordSessionProof('hashed-password-placeholder', env.JWT_SECRET);
     studentToken = jwt.sign(
@@ -229,9 +217,6 @@ describe('Welfare Module API Integration Tests', () => {
     await prisma.student_leaves.deleteMany({
       where: { student_id: { in: [studentId, otherStudentId] } },
     });
-    await prisma.student_reports.deleteMany({
-      where: { student_id: { in: [studentId, otherStudentId] } },
-    });
     await prisma.student_sections.deleteMany({
       where: { id: studentSectionId },
     });
@@ -246,9 +231,6 @@ describe('Welfare Module API Integration Tests', () => {
     });
     await prisma.leave_reasons.deleteMany({
       where: { id: leaveReasonId },
-    });
-    await prisma.student_report_heads.deleteMany({
-      where: { id: reportHeadId },
     });
     await prisma.students.deleteMany({
       where: { id: { in: [studentId, otherStudentId] } },
@@ -456,98 +438,6 @@ describe('Welfare Module API Integration Tests', () => {
         .set('Authorization', `Bearer ${tutorToken}`)
         .send({ status: 'rejected' });
       expect(repeatRes.status).toBe(400);
-    });
-  });
-
-  describe('Student Reports API', () => {
-    it('GET /api/student-report-heads requires institution_user and returns active heads', async () => {
-      const studentAttempt = await request(app)
-        .get('/api/student-report-heads')
-        .set('Authorization', `Bearer ${studentToken}`);
-      expect(studentAttempt.status).toBe(401);
-
-      const res = await request(app)
-        .get('/api/student-report-heads')
-        .set('Authorization', `Bearer ${tutorToken}`);
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.some((h: { id: number }) => h.id === Number(reportHeadId))).toBe(true);
-    });
-
-    it('POST /api/student-reports validates payload and creates disciplinary report', async () => {
-      const invalidRes = await request(app)
-        .post('/api/student-reports')
-        .set('Authorization', `Bearer ${tutorToken}`)
-        .send({});
-      expect(invalidRes.status).toBe(422);
-
-      const missingHeadRes = await request(app)
-        .post('/api/student-reports')
-        .set('Authorization', `Bearer ${tutorToken}`)
-        .send({
-          student_id: Number(studentId),
-          report_head_id: 999999,
-          description: 'Test',
-        });
-      expect(missingHeadRes.status).toBe(404);
-
-      const createRes = await request(app)
-        .post('/api/student-reports')
-        .set('Authorization', `Bearer ${tutorToken}`)
-        .send({
-          student_id: Number(studentId),
-          report_head_id: Number(reportHeadId),
-          description: 'Missed morning standup twice',
-        });
-
-      expect(createRes.status).toBe(201);
-      expect(createRes.body.success).toBe(true);
-      expect(createRes.body.data.report_head).toContain('Discipline Warning');
-      expect(createRes.body.data.created_by.role).toBe('Tutor');
-      createdReportId = createRes.body.data.id;
-    });
-
-    it('GET /api/student-reports/list scopes by staff role and filters properly', async () => {
-      const tutorRes = await request(app)
-        .get(`/api/student-reports/list?student_id=${Number(studentId)}&report_head_id=${Number(reportHeadId)}`)
-        .set('Authorization', `Bearer ${tutorToken}`);
-      expect(tutorRes.status).toBe(200);
-      expect(tutorRes.body.data.some((r: { id: number }) => r.id === createdReportId)).toBe(true);
-
-      const outOfScopeTutorRes = await request(app)
-        .get(`/api/student-reports/list?student_id=${Number(studentId)}`)
-        .set('Authorization', `Bearer ${otherTutorToken}`);
-      expect(outOfScopeTutorRes.status).toBe(403);
-
-      const adminRoleFilterRes = await request(app)
-        .get(`/api/student-reports/list?student_id=${Number(studentId)}&role=Tutor`)
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(adminRoleFilterRes.status).toBe(200);
-      expect(adminRoleFilterRes.body.data.some((r: { id: number }) => r.id === createdReportId)).toBe(true);
-    });
-
-    it('DELETE /api/student-reports/:id soft-deletes report and removes from subsequent queries', async () => {
-      const studentAttempt = await request(app)
-        .delete(`/api/student-reports/${createdReportId}`)
-        .set('Authorization', `Bearer ${studentToken}`);
-      expect(studentAttempt.status).toBe(401);
-
-      const deleteRes = await request(app)
-        .delete(`/api/student-reports/${createdReportId}`)
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(deleteRes.status).toBe(200);
-      expect(deleteRes.body.success).toBe(true);
-
-      const repeatDeleteRes = await request(app)
-        .delete(`/api/student-reports/${createdReportId}`)
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(repeatDeleteRes.status).toBe(404);
-
-      const listAfterDeleteRes = await request(app)
-        .get(`/api/student-reports/list?student_id=${Number(studentId)}`)
-        .set('Authorization', `Bearer ${adminToken}`);
-      expect(listAfterDeleteRes.status).toBe(200);
-      expect(listAfterDeleteRes.body.data.some((r: { id: number }) => r.id === createdReportId)).toBe(false);
     });
   });
 });

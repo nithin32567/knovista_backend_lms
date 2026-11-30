@@ -35,7 +35,7 @@ export function createApp(): Express {
 
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-  for (const directory of ['programs', 'sections', 'topics', 'profile-pics']) {
+  for (const directory of ['programs', 'sections', 'topics', 'profile-pics', 'posters']) {
     app.use(`/storage/${directory}`, express.static(path.join(process.cwd(), 'uploads', directory)));
   }
 

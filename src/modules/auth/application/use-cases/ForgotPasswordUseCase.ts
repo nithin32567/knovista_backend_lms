@@ -1,33 +1,33 @@
-import crypto from 'crypto';
+import { randomInt } from 'node:crypto';
 import { IStudentRepository } from '../../domain/repositories/IStudentRepository';
 import { IPasswordResetRepository } from '../../domain/repositories/IPasswordResetRepository';
+import { IPasswordResetMailer } from '../ports/IPasswordResetMailer';
 import { ForgotPasswordInput } from '../dto/StudentAuthDTO';
-import { NotFoundError } from '../../../../shared/errors/NotFoundError';
 
 export class ForgotPasswordUseCase {
   constructor(
     private readonly studentRepository: IStudentRepository,
-    private readonly passwordResetRepository: IPasswordResetRepository
+    private readonly passwordResetRepository: IPasswordResetRepository,
+    private readonly passwordResetMailer: IPasswordResetMailer
   ) {}
 
   async execute(input: ForgotPasswordInput): Promise<{ message: string }> {
     const student = await this.studentRepository.findByEmail(input.email);
-    if (!student || student.status === 'Deleted') {
-      throw new NotFoundError('No account found with this email address');
-    }
+    if (!student || student.status === 'Deleted') return { message: 'If the account exists, a reset code has been sent.' };
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const otp = randomInt(100000, 1000000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await this.passwordResetRepository.create({
       email: student.email,
-      token: rawToken,
+      token: otp,
       guard: 'student',
       expiresAt,
     });
+    await this.passwordResetMailer.send(student.email, otp, expiresAt);
 
     return {
-      message: 'Password reset instructions have been sent to your email address',
+      message: 'If the account exists, a reset code has been sent.',
     };
   }
 }

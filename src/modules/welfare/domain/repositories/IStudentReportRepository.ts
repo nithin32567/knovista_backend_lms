@@ -12,6 +12,7 @@ export interface CreateReportData {
 export interface ListReportsFilters {
   studentId?: number | undefined;
   reportHeadId?: number | undefined;
+  reportHead?: string | undefined;
   dateFrom?: string | undefined;
   dateTo?: string | undefined;
   role?: string | undefined;
@@ -24,4 +25,7 @@ export interface IStudentReportRepository {
   findAll(filters: ListReportsFilters): Promise<StudentReport[]>;
   findByStudentIds(studentIds: number[], filters: ListReportsFilters): Promise<StudentReport[]>;
   findActiveHeads(): Promise<StudentReportHead[]>;
+  findHeadById(id: number): Promise<StudentReportHead | null>;
+  findHeadByName(name: string): Promise<StudentReportHead | null>;
+  ensureDefaultHeads(names: readonly string[]): Promise<void>;
 }

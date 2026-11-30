@@ -1,5 +1,7 @@
 # Knovista Laravel → Express migration backlog
 
+> **2026-11-30-ലെ പുതുക്കിയ കുറിപ്പ്:** `86/111` API എണ്ണം നിലവിലെ routes ഉപയോഗിച്ച് വീണ്ടും പരിശോധിച്ചിട്ടില്ല; അനുബന്ധ പട്ടികയും പഴയതായിരിക്കാം. പുതിയ എണ്ണമെടുക്കുന്നതുവരെ ഇത് ഏകദേശ കണക്കായി മാത്രം കാണുക. Extension approval route-ും ആവർത്തിച്ച review തടയുന്ന നിയന്ത്രണവും ചേർത്തിട്ടുണ്ട്. Student-ന്റെ പഴയ request contract Express-ലേക്ക് പൂർണ്ണമായി മാറ്റിയിട്ടില്ല.
+
 **പരിശോധന തീയതി** · 27 നവംബർ 2026  
 **പരിധി** · നിലവിലെ Laravel routes, Express working tree, Prisma migrations, തിരഞ്ഞെടുത്ത frontend API callers.
 
@@ -261,3 +263,10 @@
 - [പഴയ മലയാളം migration audit](MIGRATION-STATUS-AND-GAP-AUDIT-ML.md) · [Laravel chat contract](../knovista-web-api/docs/CHAT_API.md)
 - [Express auth routes](src/modules/auth/presentation/routes/authRoutes.ts) · [Batch/enrollment routes](src/modules/batch/presentation/routes/batchRoutes.ts) · [Ticket list route](src/modules/tickets/presentation/routes/studentTicketRoutes.ts) · [Lesson progress backfill](prisma/migrations/20261127000100_backfill_student_lesson_progress/migration.sql)
 - [Admin batch API](../knovista-web-admin-app/src/store/api/batchesApiSlice.ts) · [Admin ticket API](../knovista-web-admin-app/src/store/api/ticketsApiSlice.ts)
+
+## 2026-11-30-ലെ പുതുക്കിയ കുറിപ്പ്
+
+- നിലവിലെ source code ഉപയോഗിച്ച് `86/111` API എണ്ണം വീണ്ടും സ്ഥിരീകരിച്ചിട്ടില്ല. പഴയ കണക്കും അനുബന്ധ API പട്ടികയും cutover പുരോഗതി അളക്കാൻ ഉപയോഗിക്കരുത്.
+- Password reset OTP email, login profile/poster/demo വിവരങ്ങൾ, enrollment actual തീയതികൾ, extension ആവർത്തിച്ച review തടയൽ, Prisma baseline-ൽ ഇല്ലാതിരുന്ന പട്ടികകളും columns-ഉം എന്നിവയിൽ മാറ്റം വരുത്തി. Email delivery-യും migration-ഉം runtime-ൽ പരിശോധിച്ചിട്ടില്ല.
+- Student extension request creation/list പഴയ Laravel-ലെ `batch_id` contract-നോടും `student_extension_requests` പട്ടികയോടും Express-ൽ പൂർണ്ണമായി പൊരുത്തപ്പെട്ടിട്ടില്ല. ഇത് ബാക്കി ജോലിയാണ്.
+- Laravel source-ലും placement percentage സ്ഥിരമായി `0` ആണ്. യഥാർത്ഥ ശതമാനം കണക്കാക്കാനുള്ള business rule ആവശ്യമാണ്.

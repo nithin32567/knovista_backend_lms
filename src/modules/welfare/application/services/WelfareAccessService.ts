@@ -1,10 +1,38 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import { ForbiddenError } from '../../../../shared/errors/ForbiddenError';
 
-export type BatchScopedRole = 'Tutor' | 'Placement Officer' | 'Quality Analyst';
+export type BatchScopedRole = 'Tutor' | 'Instructor' | 'Placement Officer' | 'Quality Analyst';
+export type StaffRoleName =
+  | 'Admin'
+  | 'Team Lead'
+  | 'Sales Analyst'
+  | BatchScopedRole;
+
+const ROLE_NAME_MAP: Record<string, StaffRoleName> = {
+  admin: 'Admin',
+  'team lead': 'Team Lead',
+  'sales analyst': 'Sales Analyst',
+  tutor: 'Tutor',
+  instructor: 'Instructor',
+  'placement officer': 'Placement Officer',
+  'quality analyst': 'Quality Analyst',
+};
+
+export function normalizeStaffRole(role: string | undefined): StaffRoleName | null {
+  if (!role) {
+    return null;
+  }
+  return ROLE_NAME_MAP[role.trim().toLowerCase()] ?? null;
+}
 
 export function isBatchScopedRole(role: string | undefined): role is BatchScopedRole {
-  return role === 'Tutor' || role === 'Placement Officer' || role === 'Quality Analyst';
+  const normalized = normalizeStaffRole(role);
+  return (
+    normalized === 'Tutor' ||
+    normalized === 'Instructor' ||
+    normalized === 'Placement Officer' ||
+    normalized === 'Quality Analyst'
+  );
 }
 
 export async function getAssignedStudentIdsForStaff(
@@ -12,10 +40,13 @@ export async function getAssignedStudentIdsForStaff(
   userId: number,
   role: BatchScopedRole,
 ): Promise<number[]> {
-  const batchWhere: Prisma.program_section_batchesWhereInput = {};
-  if (role === 'Tutor') {
+  const normalizedRole = normalizeStaffRole(role);
+  const batchWhere: Prisma.program_section_batchesWhereInput = {
+    status: { notIn: ['Deleted', 'deleted'] },
+  };
+  if (normalizedRole === 'Tutor' || normalizedRole === 'Instructor') {
     batchWhere.tutor_id = BigInt(userId);
-  } else if (role === 'Placement Officer') {
+  } else if (normalizedRole === 'Placement Officer') {
     batchWhere.placement_officer_id = BigInt(userId);
   } else {
     batchWhere.qa_id = BigInt(userId);

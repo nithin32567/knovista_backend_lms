@@ -11,6 +11,7 @@ export interface CreateStudentParams {
 }
 
 export interface IStudentRepository {
+  getLoginExtras?(studentId: number): Promise<{ posters: Array<{ id: number; title: string; start_date: Date | null; end_date: Date | null; image: string | null; status: string }>; internType: string; allSectionsExpired: boolean }>;
   findById(id: number): Promise<Student | null>;
   findByIdentifier(identifier: string): Promise<Student | null>;
   findByEmail(email: string): Promise<Student | null>;

@@ -1,9 +1,15 @@
 import { PrismaClient } from '@prisma/client';
+import { AppError } from '../../../../shared/errors/AppError';
+import { studentExtensionStaffScope } from '../../../batch/application/use-cases/extensions/StudentExtensionAccessPolicy';
+import { IStudentExtensionRequestRepository, StudentExtensionStatusSummary } from '../../../batch/domain/repositories/IStudentExtensionRequestRepository';
 import { IDashboardRepository } from '../../domain/repositories/IDashboardRepository';
 import { AdminDashboardStatsProps } from '../../domain/entities/AdminDashboardStats';
 
 export class PrismaDashboardRepository implements IDashboardRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly extensions: IStudentExtensionRequestRepository,
+  ) {}
 
   async getAdminStats(userId: number, role?: string): Promise<AdminDashboardStatsProps> {
     const isSalesAnalyst = role === 'Sales Analyst';
@@ -79,6 +85,8 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       totalBatches = 0;
     }
 
+    const extensions = await this.getExtensionSummary(userId, role);
+
     return {
       total_students: totalStudents,
       total_batches: totalBatches,
@@ -103,17 +111,29 @@ export class PrismaDashboardRepository implements IDashboardRepository {
         rejected: { count: 0, recent: [] },
         completed: { count: 0, recent: [] },
       },
-      extension_requests: 0,
-      extension_requests_by_status: {
-        new: { count: 0, recent: [] },
-        accepted: { count: 0, recent: [] },
-        rejected: { count: 0, recent: [] },
-        completed: { count: 0, recent: [] },
-      },
+      extension_requests: Object.values(extensions).reduce((total, status) => total + status.count, 0),
+      extension_requests_by_status: extensions,
       blocked_students: blockedStudents,
       active_students: activeStudents,
       dropped_students: droppedStudents,
       student_status_counts_by_batch: [],
+    };
+  }
+
+  private async getExtensionSummary(userId: number, role?: string): Promise<StudentExtensionStatusSummary> {
+    const scope = studentExtensionStaffScope(userId, role);
+    if (scope) {
+      try {
+        return await this.extensions.summarize(scope);
+      } catch (error) {
+        if (!(error instanceof AppError) || error.errorCode !== 'EXTENSION_STORAGE_UNAVAILABLE') throw error;
+      }
+    }
+    return {
+      new: { count: 0, recent: [] },
+      accepted: { count: 0, recent: [] },
+      rejected: { count: 0, recent: [] },
+      completed: { count: 0, recent: [] },
     };
   }
 }

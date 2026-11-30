@@ -4,6 +4,7 @@ import { StudentReport } from '../../../domain/entities/StudentReport';
 import { StudentReportResponseDTO } from '../../dto/StudentReportDTO';
 import { ForbiddenError } from '../../../../../shared/errors/ForbiddenError';
 import {
+  normalizeStaffRole,
   isBatchScopedRole,
   getAssignedStudentIdsForStaff,
   enforceRequestedStudentScope,
@@ -25,28 +26,38 @@ export class ListStudentReportsUseCase {
     user: AuthenticatedUser,
     filters: ListReportsFilters,
   ): Promise<StudentReportResponseDTO[]> {
+    let resolvedFilters = filters;
+    if (filters.reportHead && filters.reportHeadId === undefined) {
+      const head = await this.reportRepository.findHeadByName(filters.reportHead);
+      if (!head) {
+        return [];
+      }
+      resolvedFilters = { ...filters, reportHeadId: head.id };
+    }
+
+    const normalizedRole = normalizeStaffRole(user.role);
     let reports: StudentReport[];
 
-    if (user.role === 'Admin' || user.role === 'Team Lead' || user.role === 'Sales Analyst') {
+    if (normalizedRole === 'Admin' || normalizedRole === 'Team Lead' || normalizedRole === 'Sales Analyst') {
       reports =
-        filters.studentId !== undefined
-          ? await this.reportRepository.findByStudentIds([filters.studentId], filters)
-          : await this.reportRepository.findAll(filters);
-    } else if (isBatchScopedRole(user.role)) {
-      const allowedIds = await getAssignedStudentIdsForStaff(this.prisma, user.id, user.role);
-      const scopedIds = enforceRequestedStudentScope(allowedIds, filters.studentId);
+        resolvedFilters.studentId !== undefined
+          ? await this.reportRepository.findByStudentIds([resolvedFilters.studentId], resolvedFilters)
+          : await this.reportRepository.findAll(resolvedFilters);
+    } else if (normalizedRole && isBatchScopedRole(normalizedRole)) {
+      const allowedIds = await getAssignedStudentIdsForStaff(this.prisma, user.id, normalizedRole);
+      const scopedIds = enforceRequestedStudentScope(allowedIds, resolvedFilters.studentId);
       if (scopedIds.length === 0) {
         return [];
       }
-      reports = await this.reportRepository.findByStudentIds(scopedIds, filters);
+      reports = await this.reportRepository.findByStudentIds(scopedIds, resolvedFilters);
     } else {
       throw new ForbiddenError('Unauthorized access');
     }
 
     const enriched = await this.enrichReports(reports);
 
-    if (filters.role) {
-      const roleFilter = filters.role.toLowerCase();
+    if (resolvedFilters.role) {
+      const roleFilter = resolvedFilters.role.toLowerCase();
       return enriched.filter((item) => item.created_by?.role?.toLowerCase() === roleFilter);
     }
 

@@ -1,5 +1,44 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/config/database';
+import { CANONICAL_REPORT_HEADS } from '../src/modules/welfare/domain/enums/StudentReportHeadType';
+
+async function ensureRole(name: string): Promise<void> {
+  const existing = await prisma.institution_roles.findFirst({
+    where: { name, status: { not: 'Deleted' } },
+  });
+  if (!existing) {
+    await prisma.institution_roles.create({
+      data: {
+        name,
+        status: 'Active',
+        created_by: BigInt(1),
+        updated_by: BigInt(1),
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+    });
+  }
+}
+
+async function seedStudentReportHeads(): Promise<void> {
+  const existingHeads = await prisma.student_report_heads.findMany({
+    where: { status: { notIn: ['deleted', 'Deleted'] } },
+    select: { name: true },
+  });
+  const existingNames = new Set(existingHeads.map((h) => h.name.trim().toLowerCase()));
+
+  for (const name of CANONICAL_REPORT_HEADS) {
+    if (!existingNames.has(name.toLowerCase())) {
+      await prisma.student_report_heads.create({
+        data: {
+          name,
+          status: 'active',
+        },
+      });
+      existingNames.add(name.toLowerCase());
+    }
+  }
+}
 
 async function main(): Promise<void> {
   const adminRole = await prisma.institution_roles.upsert({
@@ -30,14 +69,14 @@ async function main(): Promise<void> {
     },
   });
 
+  await ensureRole('Tutor');
+  await ensureRole('Instructor');
+  await seedStudentReportHeads();
+
   const adminPasswordHash = await bcrypt.hash('admin123', 10);
   await prisma.institution_users.upsert({
     where: { email: 'admin@knovista.com' },
-    update: {
-      password: adminPasswordHash,
-      status: 'Active',
-      role_id: adminRole.id,
-    },
+    update: {},
     create: {
       role_id: adminRole.id,
       first_name: 'System',
@@ -58,11 +97,7 @@ async function main(): Promise<void> {
   const staffPasswordHash = await bcrypt.hash('staff123', 10);
   await prisma.institution_users.upsert({
     where: { email: 'staff@knovista.com' },
-    update: {
-      password: staffPasswordHash,
-      status: 'Active',
-      role_id: staffRole.id,
-    },
+    update: {},
     create: {
       role_id: staffRole.id,
       first_name: 'Knovista',
@@ -83,11 +118,7 @@ async function main(): Promise<void> {
   const studentPasswordHash = await bcrypt.hash('student123', 10);
   await prisma.students.upsert({
     where: { email: 'student@knovista.com' },
-    update: {
-      password: studentPasswordHash,
-      status: 'Active',
-      login_status: 'inactive',
-    },
+    update: {},
     create: {
       first_name: 'John',
       last_name: 'Doe',

@@ -41,6 +41,8 @@ export class StudentLoginUseCase {
     }
 
     await this.studentRepository.updateLoginStatus(student.id, 'active');
+    const loginExtras = await this.studentRepository.getLoginExtras?.(student.id) ?? { posters: [], internType: 'normal', allSectionsExpired: false };
+    if (loginExtras.allSectionsExpired) throw new ForbiddenError('Your course access has expired.');
 
     const tokenPayload = {
       sub: student.id,
@@ -76,13 +78,13 @@ export class StudentLoginUseCase {
         mobile_no: student.mobileNo,
         gender: student.gender,
         status: student.status,
-        profile_pic: null,
-        date_of_birth: null,
-        created_at: null,
-        last_login_on: null,
+        profile_pic: student.profilePic,
+        date_of_birth: student.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+        created_at: student.createdAt?.toISOString() ?? null,
+        last_login_on: student.lastLoginOn?.toISOString() ?? null,
       },
-      posters: [],
-      intern_type: null,
+      posters: loginExtras.posters,
+      intern_type: loginExtras.internType,
     };
   }
 }

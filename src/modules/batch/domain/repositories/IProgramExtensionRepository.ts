@@ -17,5 +17,6 @@ export interface IProgramExtensionRepository {
   findById(id: number): Promise<ProgramExtension | null>;
   create(data: CreateExtensionData): Promise<ProgramExtension>;
   update(id: number, data: UpdateExtensionData): Promise<ProgramExtension | null>;
+  reviewPending?(id: number, data: UpdateExtensionData): Promise<ProgramExtension | null>;
 }
 

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../../../../config/database';
+import { PrismaStudentExtensionRequestRepository } from '../../../batch/infrastructure/persistence/PrismaStudentExtensionRequestRepository';
 import { PrismaDashboardRepository } from '../../infrastructure/persistence/PrismaDashboardRepository';
 import { GetAdminDashboardStatsUseCase } from '../../application/use-cases/GetAdminDashboardStatsUseCase';
 import { GetStudentDashboardUseCase } from '../../application/use-cases/GetStudentDashboardUseCase';
@@ -10,7 +11,7 @@ import { validateQuery } from '../../../../shared/middleware/validateRequest';
 import { StudentDashboardQuerySchema } from '../../application/dto/DashboardDTO';
 
 function createDashboardController(): DashboardController {
-  const dashboardRepo = new PrismaDashboardRepository(prisma);
+  const dashboardRepo = new PrismaDashboardRepository(prisma, new PrismaStudentExtensionRequestRepository(prisma));
   const getAdminDashboardStatsUseCase = new GetAdminDashboardStatsUseCase(dashboardRepo);
   const getStudentDashboardUseCase = new GetStudentDashboardUseCase(prisma);
   const getDailyQuotesUseCase = new GetDailyQuotesUseCase(prisma);
