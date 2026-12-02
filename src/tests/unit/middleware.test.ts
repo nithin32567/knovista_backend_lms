@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { validateRequest } from '../../shared/middleware/validateRequest';
 import { requireRole } from '../../shared/middleware/requireRole';
 import { authenticate } from '../../shared/middleware/authenticate';
+import { errorHandler } from '../../shared/middleware/errorHandler';
+import { resolveDatabaseUrl } from '../../config/database';
 import { UnauthorizedError } from '../../shared/errors/UnauthorizedError';
 import { ForbiddenError } from '../../shared/errors/ForbiddenError';
 
@@ -120,6 +122,46 @@ describe('Middleware Unit Tests', () => {
       await middleware(req, res, next);
 
       expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
+    });
+  });
+
+  describe('errorHandler', () => {
+    it('should not expose internal error messages on unhandled errors', () => {
+      const json = vi.fn();
+      const status = vi.fn().mockReturnValue({ json });
+      const res = { status } as unknown as Response;
+      const req = {} as Request;
+      const next = vi.fn() as unknown as NextFunction;
+
+      errorHandler(new Error('Database error. Code: 45028'), req, res, next);
+
+      expect(status).toHaveBeenCalledWith(500);
+      expect(json).toHaveBeenCalledWith({
+        success: false,
+        message: 'Internal Server Error',
+        errorCode: 'INTERNAL_SERVER_ERROR',
+      });
+    });
+  });
+
+  describe('resolveDatabaseUrl', () => {
+    it('should append allowPublicKeyRetrieval=true for local non-TLS MySQL URLs', () => {
+      const resolved = resolveDatabaseUrl('mysql://user:pass@localhost:3306/app_db');
+      expect(resolved).toBe('mysql://user:pass@localhost:3306/app_db?allowPublicKeyRetrieval=true');
+    });
+
+    it('should preserve explicit allowPublicKeyRetrieval or SSL parameters', () => {
+      expect(resolveDatabaseUrl('mysql://user:pass@127.0.0.1:3306/app_db?allowPublicKeyRetrieval=false')).toBe(
+        'mysql://user:pass@127.0.0.1:3306/app_db?allowPublicKeyRetrieval=false'
+      );
+      expect(resolveDatabaseUrl('mysql://user:pass@localhost:3306/app_db?ssl=true')).toBe(
+        'mysql://user:pass@localhost:3306/app_db?ssl=true'
+      );
+    });
+
+    it('should leave remote MySQL URLs unchanged', () => {
+      const remoteUrl = 'mysql://user:pass@db.example.com:3306/app_db';
+      expect(resolveDatabaseUrl(remoteUrl)).toBe(remoteUrl);
     });
   });
 });
