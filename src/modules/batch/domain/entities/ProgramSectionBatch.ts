@@ -2,6 +2,8 @@ export interface ProgramSectionBatchProps {
   id: number;
   sectionId: number;
   batchName: string;
+  batchType?: string | null;
+  configuredInternCount?: number | null;
   tutorId?: number | null | undefined;
   qaId?: number | null | undefined;
   placementOfficerId?: number | null | undefined;
@@ -20,6 +22,8 @@ export class ProgramSectionBatch {
   get id(): number { return this.props.id; }
   get sectionId(): number { return this.props.sectionId; }
   get batchName(): string { return this.props.batchName; }
+  get batchType(): string | null { return this.props.batchType ?? null; }
+  get configuredInternCount(): number | null { return this.props.configuredInternCount ?? null; }
   get tutorId(): number | null | undefined { return this.props.tutorId; }
   get qaId(): number | null | undefined { return this.props.qaId; }
   get placementOfficerId(): number | null | undefined { return this.props.placementOfficerId; }

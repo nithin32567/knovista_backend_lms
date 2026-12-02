@@ -11,6 +11,10 @@ import { ListBatchesUseCase } from '../../application/use-cases/batches/ListBatc
 import { CreateBatchUseCase } from '../../application/use-cases/batches/CreateBatchUseCase';
 import { GetBatchUseCase } from '../../application/use-cases/batches/GetBatchUseCase';
 import { BatchController } from '../controllers/BatchController';
+import { BatchCatalogController } from '../controllers/BatchCatalogController';
+import { BatchCatalogUseCases } from '../../application/use-cases/batches/BatchCatalogUseCases';
+import { BatchAccessPolicy } from '../../application/use-cases/batches/BatchAccessPolicy';
+import { GetRolePermissionsUseCase } from '../../../users/application/use-cases/GetRolePermissionsUseCase';
 
 import { ListStudentSectionsUseCase } from '../../application/use-cases/enrollments/ListStudentSectionsUseCase';
 import { CreateStudentSectionUseCase } from '../../application/use-cases/enrollments/CreateStudentSectionUseCase';
@@ -50,6 +54,10 @@ export function createBatchRouter(): Router {
     new GetBatchUseCase(batchRepo)
   );
 
+  const batchCatalogController = new BatchCatalogController(
+    new BatchCatalogUseCases(batchRepo, new BatchAccessPolicy(new GetRolePermissionsUseCase())),
+  );
+
   const studentSectionController = new StudentSectionController(
     new ListStudentSectionsUseCase(studentSectionRepo),
     new CreateStudentSectionUseCase(studentSectionRepo, batchRepo),
@@ -79,6 +87,12 @@ export function createBatchRouter(): Router {
   router.get('/program-section-batches', authenticate('institution_user'), batchController.index);
   router.post('/program-section-batches', authenticate('institution_user'), manageEnrollment, validateRequest(CreateBatchSchema), batchController.store);
   router.get('/program-section-batches/:id', authenticate('institution_user'), batchController.show);
+
+  router.get('/batches', authenticate('institution_user'), batchCatalogController.index);
+  router.post('/batches', authenticate('institution_user'), batchCatalogController.store);
+  router.put('/batches/:id', authenticate('institution_user'), batchCatalogController.update);
+  router.delete('/batches/:id', authenticate('institution_user'), batchCatalogController.destroy);
+  router.get('/student-sections/batch-students', authenticate('institution_user'), batchCatalogController.roster);
 
   router.get('/student-sections', authenticate('institution_user'), studentSectionController.index);
   router.post('/student-sections', authenticate('institution_user'), manageEnrollment, validateRequest(CreateStudentSectionSchema), studentSectionController.store);

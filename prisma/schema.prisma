@@ -311,7 +311,9 @@ model special_categories {
 model program_section_batches {
   id                   BigInt             @id @default(autoincrement())
   section_id           BigInt
-  batch_name           String             @db.VarChar(150)
+  batch_name           String             @db.VarChar(255)
+  batch_type           String?            @db.VarChar(100)
+  no_of_interns        Int?
   tutor_id             BigInt?
   qa_id                BigInt?
   placement_officer_id BigInt?
