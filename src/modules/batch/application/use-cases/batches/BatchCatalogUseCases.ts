@@ -36,6 +36,13 @@ export class BatchCatalogUseCases {
     return { ...result, page };
   }
 
+  async getById(actor: BatchActor, id: number) {
+    const scope = await this.access.authorize(actor, 'view');
+    const entry = await this.repository.findCatalogById(id, scope);
+    if (!entry) throw new NotFoundError('Batch not found');
+    return entry;
+  }
+
   async create(actor: BatchActor, input: CreateBatchCatalogInput) {
     await this.access.authorize(actor, 'create');
     return this.repository.createCatalog({

@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { AppError } from '../../../../shared/errors/AppError';
 import { studentExtensionStaffScope } from '../../../batch/application/use-cases/extensions/StudentExtensionAccessPolicy';
 import { IStudentExtensionRequestRepository, StudentExtensionStatusSummary } from '../../../batch/domain/repositories/IStudentExtensionRequestRepository';
@@ -86,6 +86,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
     }
 
     const extensions = await this.getExtensionSummary(userId, role);
+    const moduleUnlockSummary = await this.getModuleUnlockSummary(userId, role);
 
     return {
       total_students: totalStudents,
@@ -97,13 +98,8 @@ export class PrismaDashboardRepository implements IDashboardRepository {
         Open: 0,
       },
       total_users: totalUsers,
-      module_unlock_requests: 0,
-      module_unlock_status_counts: {
-        new: 0,
-        pending: 0,
-        active: 0,
-        completed: 0,
-      },
+      module_unlock_requests: moduleUnlockSummary.pendingRequests,
+      module_unlock_status_counts: moduleUnlockSummary.statusCounts,
       suggestions: 0,
       suggestions_by_status: {
         new: { count: 0, recent: [] },
@@ -135,5 +131,58 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       rejected: { count: 0, recent: [] },
       completed: { count: 0, recent: [] },
     };
+  }
+
+  private batchAccessFilter(userId: number, role?: string): Prisma.program_section_batchesWhereInput | null {
+    if (role === 'Admin' || role === 'Team Lead') return {};
+    if (role === 'Tutor') return { tutor_id: BigInt(userId) };
+    if (role === 'Quality Analyst') return { qa_id: BigInt(userId) };
+    return null;
+  }
+
+  private async getModuleUnlockSummary(userId: number, role?: string) {
+    const empty = {
+      pendingRequests: 0,
+      statusCounts: { new: 0, pending: 0, active: 0, completed: 0 },
+    };
+    const batchWhere = this.batchAccessFilter(userId, role);
+    if (!batchWhere) return empty;
+
+    const sectionFilter: Prisma.student_sectionsWhereInput = {
+      status: { notIn: ['Deleted', 'deleted'] },
+      batch: batchWhere,
+    };
+
+    try {
+      const [pendingRequests, newCount, pendingCount, activeCount, completedCount] = await Promise.all([
+        this.prisma.student_section_modules.count({
+          where: { status: 'pending', unlock_requested: true, student_section: sectionFilter },
+        }),
+        this.prisma.student_section_modules.count({
+          where: { status: { in: ['Locked', 'locked', 'new'] }, student_section: sectionFilter },
+        }),
+        this.prisma.student_section_modules.count({
+          where: { status: 'pending', student_section: sectionFilter },
+        }),
+        this.prisma.student_section_modules.count({
+          where: { status: { in: ['Unlocked', 'active'] }, student_section: sectionFilter },
+        }),
+        this.prisma.student_section_modules.count({
+          where: { status: { in: ['Completed', 'completed'] }, student_section: sectionFilter },
+        }),
+      ]);
+
+      return {
+        pendingRequests,
+        statusCounts: {
+          new: newCount,
+          pending: pendingCount,
+          active: activeCount,
+          completed: completedCount,
+        },
+      };
+    } catch {
+      return empty;
+    }
   }
 }

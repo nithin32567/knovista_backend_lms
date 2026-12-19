@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import multer from 'multer';
 import { ListStudentsUseCase } from '../../application/use-cases/ListStudentsUseCase';
+import { SearchStudentsUseCase } from '../../application/use-cases/SearchStudentsUseCase';
 import { CreateStudentUseCase } from '../../application/use-cases/CreateStudentUseCase';
 import { ResetStudentPasswordUseCase } from '../../application/use-cases/ResetStudentPasswordUseCase';
 import { UpdateStudentUseCase, UpdateStudentProfileUseCase, UpdateStudentProfileImageUseCase } from '../../application/use-cases/UpdateStudentUseCases';
@@ -19,6 +20,7 @@ import {
 } from '../../application/use-cases/StudentManagementUseCases';
 import {
   ListStudentsQuerySchema,
+  SearchStudentsQuerySchema,
   CreateStudentInput,
   AdminResetStudentPasswordInput,
   BlockStudentInput,
@@ -85,6 +87,7 @@ export class StudentController {
     private readonly unblockModulesUseCase?: UnblockStudentModulesUseCase | undefined,
     private readonly updateLoginStatusUseCase?: UpdateLoginStatusUseCase | undefined,
     private readonly assignedStudentIds?: (id: number, role: import('../../../welfare/application/services/WelfareAccessService').BatchScopedRole) => Promise<number[]>,
+    private readonly searchStudentsUseCase?: SearchStudentsUseCase | undefined,
   ) {}
 
   list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -101,6 +104,51 @@ export class StudentController {
       }
       const result = await this.listStudentsUseCase.execute(parsedQuery, creatorId, allowedStudentIds);
       res.status(200).json({ success: true, data: result.data, pagination: result.pagination });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  search = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!this.searchStudentsUseCase) {
+        throw new Error('Search students use case not configured');
+      }
+      const parsedQuery = SearchStudentsQuerySchema.parse(req.query);
+      const user = req.user;
+      if (user?.type !== 'institution_user') {
+        throw new ForbiddenError('Student search access denied');
+      }
+
+      const roleName = user.role ?? '';
+      const creatorId = roleName === 'Sales Analyst' ? user.id : undefined;
+      let allowedStudentIds: number[] | undefined;
+
+      if (roleName === 'Tutor' || roleName === 'Instructor' || roleName === 'Quality Analyst') {
+        allowedStudentIds = (await this.assignedStudentIds?.(user.id, roleName)) ?? [];
+      } else if (!['Admin', 'Team Lead', 'Placement Officer', 'Sales Analyst'].includes(roleName)) {
+        throw new ForbiddenError('Student search access denied');
+      }
+
+      const result = await this.searchStudentsUseCase.execute(
+        parsedQuery,
+        creatorId,
+        allowedStudentIds
+      );
+
+      if (result.pagination) {
+        res.status(200).json({
+          success: true,
+          data: result.data,
+          pagination: result.pagination,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        data: result.data,
+      });
     } catch (error) {
       next(error);
     }

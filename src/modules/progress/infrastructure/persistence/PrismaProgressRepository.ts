@@ -179,12 +179,47 @@ export class PrismaProgressRepository implements IProgressRepository {
   }
 
   async listUnlockRequests(filters: ListUnlockRequestsFilter): Promise<{ items: ModuleUnlockRequest[]; total: number }> {
+    const keyword = filters.keyword?.trim();
+    let matchingStudentIds: bigint[] | undefined;
+
+    if (keyword || filters.loginStatus !== undefined) {
+      const studentWhere: Prisma.studentsWhereInput = {
+        ...(filters.studentId !== undefined ? { id: BigInt(filters.studentId) } : {}),
+        ...(filters.loginStatus !== undefined
+          ? { login_status: filters.loginStatus ? 'active' : 'inactive' }
+          : {}),
+        ...(keyword
+          ? {
+              OR: [
+                { first_name: { contains: keyword } },
+                { last_name: { contains: keyword } },
+                { email: { contains: keyword } },
+                { mobile_no: { contains: keyword } },
+                { alternate_mobile_no: { contains: keyword } },
+              ],
+            }
+          : {}),
+      };
+      const matchedStudents = await this.prisma.students.findMany({
+        where: studentWhere,
+        select: { id: true },
+      });
+      if (matchedStudents.length === 0) {
+        return { items: [], total: 0 };
+      }
+      matchingStudentIds = matchedStudents.map((s) => s.id);
+    }
+
     const where: Prisma.student_section_modulesWhereInput = {
       status: 'pending',
       unlock_requested: true,
       student_section: {
         status: { notIn: ['Deleted', 'deleted'] },
-        ...(filters.studentId !== undefined ? { student_id: BigInt(filters.studentId) } : {}),
+        ...(matchingStudentIds !== undefined
+          ? { student_id: { in: matchingStudentIds } }
+          : filters.studentId !== undefined
+            ? { student_id: BigInt(filters.studentId) }
+            : {}),
         ...(filters.batchId !== undefined ? { batch_id: BigInt(filters.batchId) } : {}),
         batch: {
           ...this.batchAccess(filters.actor?.id, filters.actor?.role),
@@ -215,18 +250,21 @@ export class PrismaProgressRepository implements IProgressRepository {
           },
         },
       },
-      orderBy: { created_at: 'desc' },
+      orderBy: { unlock_requested_at: 'desc' },
     });
 
     const studentIds = records.map((r) => r.student_section.student_id);
-    const students = await this.prisma.students.findMany({
-      where: { id: { in: studentIds } },
-    });
+    const students = studentIds.length > 0
+      ? await this.prisma.students.findMany({
+          where: { id: { in: studentIds } },
+        })
+      : [];
     const studentMap = new Map<number, (typeof students)[number]>();
     students.forEach((s) => studentMap.set(Number(s.id), s));
 
     const items = records.map((r) => {
       const s = studentMap.get(Number(r.student_section.student_id));
+      const isOnline = s ? s.login_status === 'active' || s.login_status === '1' : false;
       return new ModuleUnlockRequest({
         studentSectionModuleId: Number(r.id),
         studentId: Number(r.student_section.student_id),
@@ -244,11 +282,15 @@ export class PrismaProgressRepository implements IProgressRepository {
         studentLastName: s?.last_name,
         studentEmail: s?.email,
         studentMobile: s?.mobile_no,
+        loginStatus: isOnline,
         batchId: Number(r.student_section.batch_id),
         batchName: r.student_section.batch.batch_name,
         sectionId: Number(r.student_section.batch.section_id),
         sectionName: r.student_section.batch.section.name,
+        sectionCode: r.student_section.batch.section.code,
+        programId: Number(r.student_section.batch.section.program.id),
         programName: r.student_section.batch.section.program.name,
+        programCode: r.student_section.batch.section.program.code,
       });
     });
 
@@ -304,6 +346,23 @@ export class PrismaProgressRepository implements IProgressRepository {
         where: { student_section_module_id: target.id, student_id: student, status: 'pending' },
         data: { status: 'active' },
       });
+      const enrollmentModules = await tx.student_section_modules.findMany({
+        where: { student_section_id: BigInt(studentSectionId) },
+        include: { module: { select: { order: true } } },
+        orderBy: [{ module: { order: 'asc' } }, { module_id: 'asc' }],
+      });
+      const targetIndex = enrollmentModules.findIndex((entry) => entry.id === target.id);
+      const previous = targetIndex > 0 ? enrollmentModules[targetIndex - 1] : undefined;
+      if (previous) {
+        await tx.student_section_modules.updateMany({
+          where: { id: previous.id, status: { not: 'completed' } },
+          data: { status: 'completed' },
+        });
+        await tx.student_section_module_topics.updateMany({
+          where: { student_section_module_id: previous.id, student_id: student, status: { not: 'completed' } },
+          data: { status: 'completed' },
+        });
+      }
       return true;
     });
   }

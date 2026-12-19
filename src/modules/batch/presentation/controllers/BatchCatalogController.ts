@@ -93,6 +93,30 @@ export class BatchCatalogController {
       res.status(201).json({ success: true, message: 'Batch created successfully', data: batchRecord(entry) });
     });
 
+  show = (req: Request, res: Response, next: NextFunction): Promise<void> =>
+    this.respond(res, next, async () => {
+      const { id } = BatchCatalogIdSchema.parse(req.params);
+      const entry = await this.catalog.getById(this.actor(req), id);
+      res.json({
+        success: true,
+        data: {
+          ...batchFields(entry),
+          program_id: entry.program.id,
+          section_id: entry.section.id,
+          no_of_interns: entry.enrollmentCount,
+          created_by: entry.batch.createdBy,
+          updated_by: entry.batch.updatedBy,
+          created_at: timestamp(entry.batch.createdAt),
+          updated_at: timestamp(entry.batch.updatedAt),
+          program: entry.program,
+          section: entry.section,
+          tutor: entry.tutor,
+          quality_analyst: entry.qualityAnalyst,
+          placement_officer: entry.placementOfficer,
+        },
+      });
+    });
+
   update = (req: Request, res: Response, next: NextFunction): Promise<void> =>
     this.respond(res, next, async () => {
       const { id } = BatchCatalogIdSchema.parse(req.params);

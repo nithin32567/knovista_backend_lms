@@ -51,6 +51,8 @@ export class ProgressController {
     try {
       const query = req.query as unknown as ListUnlockRequestsQueryInput;
       const result = await this.listModuleUnlockRequestsUseCase.execute(query, req.user);
+      const from = result.total > 0 ? (result.current_page - 1) * result.per_page + 1 : null;
+      const to = result.total > 0 ? Math.min(result.current_page * result.per_page, result.total) : null;
       res.status(200).json({
         success: true,
         message: 'Module unlock requests retrieved successfully',
@@ -59,6 +61,14 @@ export class ProgressController {
         current_page: result.current_page,
         per_page: result.per_page,
         last_page: result.last_page,
+        pagination: {
+          current_page: result.current_page,
+          last_page: result.last_page,
+          per_page: result.per_page,
+          total: result.total,
+          from,
+          to,
+        },
       });
     } catch (error) {
       next(error);

@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { prisma } from '../../../../config/database';
 import { PrismaStudentRepository } from '../../infrastructure/persistence/PrismaStudentRepository';
 import { ListStudentsUseCase } from '../../application/use-cases/ListStudentsUseCase';
+import { SearchStudentsUseCase } from '../../application/use-cases/SearchStudentsUseCase';
 import { CreateStudentUseCase } from '../../application/use-cases/CreateStudentUseCase';
 import { ResetStudentPasswordUseCase } from '../../application/use-cases/ResetStudentPasswordUseCase';
 import { UpdateStudentUseCase, UpdateStudentProfileUseCase, UpdateStudentProfileImageUseCase } from '../../application/use-cases/UpdateStudentUseCases';
@@ -39,6 +40,7 @@ export function createStudentRouter(): Router {
   const studentRepo = new PrismaStudentRepository(prisma);
 
   const listStudentsUseCase = new ListStudentsUseCase(studentRepo);
+  const searchStudentsUseCase = new SearchStudentsUseCase(studentRepo);
   const createStudentUseCase = new CreateStudentUseCase(studentRepo);
   const resetStudentPasswordUseCase = new ResetStudentPasswordUseCase(studentRepo);
   const updateStudentUseCase = new UpdateStudentUseCase(studentRepo);
@@ -69,12 +71,14 @@ export function createStudentRouter(): Router {
     unblockModulesUseCase,
     updateLoginStatusUseCase,
     (id, role) => getAssignedStudentIdsForStaff(prisma, id, role),
+    searchStudentsUseCase,
   );
 
   const manageStudents = requireRole(['Admin', 'Team Lead']);
   const onboardStudents = requireRole(['Admin', 'Team Lead', 'Sales Analyst']);
 
   router.get('/', authenticate('institution_user'), studentController.list);
+  router.get('/search', authenticate('institution_user'), studentController.search);
   router.get('/block-reasons', authenticate('institution_user'), studentController.getBlockReasons);
 
   router.post('/register', authenticate('institution_user'), onboardStudents, validateRequest(CreateStudentSchema), studentController.create);

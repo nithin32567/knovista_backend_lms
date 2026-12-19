@@ -8,6 +8,7 @@ import { sendSuccess } from './shared/utils/response';
 import { createAuthRouter } from './modules/auth/presentation/routes/authRoutes';
 import { createDashboardRouter, createRootDashboardRouter } from './modules/dashboard/presentation/routes/dashboardRoutes';
 import { createStudentRouter } from './modules/students/presentation/routes/studentRoutes';
+import { createStudentCvRouter } from './modules/students/presentation/routes/studentCvRoutes';
 import { createInstitutionUserRouter } from './modules/users/presentation/routes/institutionUserRoutes';
 import { createCurriculumRouter } from './modules/curriculum/presentation/routes/curriculumRoutes';
 import { createBatchRouter } from './modules/batch/presentation/routes/batchRoutes';
@@ -17,6 +18,10 @@ import { createAssessmentRouter } from './modules/assessment/presentation/routes
 import { createFinanceRouter } from './modules/finance/presentation/routes/financeRoutes';
 import { createStudentTicketRouter } from './modules/tickets/presentation/routes/studentTicketRoutes';
 import { createWelfareRouter } from './modules/welfare/presentation/routes/welfareRoutes';
+import { createAddonCourseRouter } from './modules/addon-course/presentation/routes/addonCourseRoutes';
+import { createCertificateRouter } from './modules/certificate/presentation/routes/certificateRoutes';
+import { createPosterRouter } from './modules/poster/presentation/routes/posterRoutes';
+import { createPlacementRouter } from './modules/placement/presentation/routes/placementRoutes';
 
 export function createApp(): Express {
   const app = express();
@@ -35,7 +40,7 @@ export function createApp(): Express {
 
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-  for (const directory of ['programs', 'sections', 'topics', 'profile-pics', 'posters']) {
+  for (const directory of ['programs', 'sections', 'topics', 'profile-pics', 'posters', 'addon_courses', 'student_cvs']) {
     app.use(`/storage/${directory}`, express.static(path.join(process.cwd(), 'uploads', directory)));
   }
 
@@ -74,6 +79,11 @@ export function createApp(): Express {
   app.use('/api/student', studentRouter);
   app.use('/student', studentRouter);
 
+  const studentCvRouter = createStudentCvRouter();
+  app.use(env.API_PREFIX, studentCvRouter);
+  app.use('/api', studentCvRouter);
+  app.use('/', studentCvRouter);
+
   const institutionUserRouter = createInstitutionUserRouter();
   app.use(env.API_PREFIX, institutionUserRouter);
   app.use('/api', institutionUserRouter);
@@ -89,6 +99,11 @@ export function createApp(): Express {
   app.use('/api', curriculumRouter);
   app.use('/', curriculumRouter);
 
+  const progressRouter = createProgressRouter();
+  app.use(env.API_PREFIX, progressRouter);
+  app.use('/api', progressRouter);
+  app.use('/', progressRouter);
+
   const batchRouter = createBatchRouter();
   app.use(env.API_PREFIX, batchRouter);
   app.use('/api', batchRouter);
@@ -98,11 +113,6 @@ export function createApp(): Express {
   app.use(env.API_PREFIX, notificationRouter);
   app.use('/api', notificationRouter);
   app.use('/', notificationRouter);
-
-  const progressRouter = createProgressRouter();
-  app.use(env.API_PREFIX, progressRouter);
-  app.use('/api', progressRouter);
-  app.use('/', progressRouter);
 
   const financeRouter = createFinanceRouter();
   app.use(env.API_PREFIX, financeRouter);
@@ -118,6 +128,26 @@ export function createApp(): Express {
   for (const prefix of new Set([env.API_PREFIX, '/api'])) {
     app.use(prefix, studentTicketRouter);
   }
+
+  const addonCourseRouter = createAddonCourseRouter();
+  app.use(env.API_PREFIX, addonCourseRouter);
+  app.use('/api', addonCourseRouter);
+  app.use('/', addonCourseRouter);
+
+  const certificateRouter = createCertificateRouter();
+  app.use(env.API_PREFIX, certificateRouter);
+  app.use('/api', certificateRouter);
+  app.use('/', certificateRouter);
+
+  const posterRouter = createPosterRouter();
+  app.use(env.API_PREFIX, posterRouter);
+  app.use('/api', posterRouter);
+  app.use('/', posterRouter);
+
+  const placementRouter = createPlacementRouter();
+  app.use(env.API_PREFIX, placementRouter);
+  app.use('/api', placementRouter);
+  app.use('/', placementRouter);
 
   app.use(errorHandler);
 

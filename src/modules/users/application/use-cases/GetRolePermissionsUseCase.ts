@@ -24,6 +24,7 @@ export class GetRolePermissionsUseCase {
       'report',
       'module-unlock-requests',
       'certificates',
+      'placement',
       'placement-company',
       'fee-collection',
       'cv',
@@ -58,6 +59,7 @@ export class GetRolePermissionsUseCase {
         'report.view', 'report.create', 'report.edit',
         'module-unlock-requests.view', 'module-unlock-requests.create', 'module-unlock-requests.edit',
         'certificates.view', 'certificates.create',
+        'placement.view', 'placement.edit',
         'placement-company.view',
         'cv.view',
         'posters.view',
@@ -98,6 +100,7 @@ export class GetRolePermissionsUseCase {
       return [
         'interns.view',
         'batches.view',
+        'placement.view', 'placement.edit',
         'placement-company.view', 'placement-company.create', 'placement-company.edit', 'placement-company.delete', 'placement-company.placement',
         'cv.view', 'cv.create', 'cv.edit', 'cv.delete',
         'certificates.view', 'certificates.create', 'certificates.edit',

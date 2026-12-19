@@ -47,8 +47,13 @@ model students {
   student_drop_histories  student_drop_histories[]
   student_notifications   student_notifications[]
   student_leaves          student_leaves[]
-  student_reports         student_reports[]
-  student_tickets         student_tickets[]
+  student_reports             student_reports[]
+  student_tickets             student_tickets[]
+  student_addon_courses       student_addon_courses[]
+  student_addon_course_videos student_addon_course_videos[]
+  placement_details           placement_details[]
+  student_section_placements  student_section_placements[]
+  placement_feedbacks         student_section_placement_feedbacks[]
 }
 
 model posters {
@@ -198,6 +203,7 @@ model sections {
   program_id              BigInt
   code                    String?                   @unique @db.VarChar(50)
   name                    String                    @db.VarChar(150)
+  position                String?                   @db.VarChar(100)
   icon                    String?                   @db.VarChar(255)
   cover_image             String?                   @db.VarChar(255)
   duration                String?                   @db.VarChar(50)
@@ -214,6 +220,7 @@ model sections {
   program                 programs                  @relation(fields: [program_id], references: [id])
   modules                 modules[]
   program_section_batches program_section_batches[]
+  placement_companies     placement_company[]
 }
 
 model modules {
@@ -343,8 +350,10 @@ model student_sections {
   updated_by              BigInt
   created_at              DateTime?                 @default(now())
   updated_at              DateTime?                 @updatedAt
-  batch                   program_section_batches   @relation(fields: [batch_id], references: [id])
-  student_section_modules student_section_modules[]
+  batch                        program_section_batches        @relation(fields: [batch_id], references: [id])
+  student_section_modules      student_section_modules[]
+  student_section_certificates student_section_certificates[]
+  student_section_placements   student_section_placements[]
 
   @@unique([student_id, batch_id])
 }
@@ -355,7 +364,7 @@ model student_section_modules {
   student_section_id            BigInt
   module_id                     BigInt
   status                        String                          @default("Locked") @db.VarChar(30)
-  unlock_requested              Boolean                         @default(false)
+  unlock_requested              Boolean                          @default(false)
   unlock_requested_by           BigInt?
   unlock_requested_at           DateTime?
   unlocked_by                   BigInt?
@@ -449,6 +458,16 @@ model institution_users {
   role                     institution_roles     @relation(fields: [role_id], references: [id])
   admin_notifications      admin_notifications[]
   forwarded_tickets        student_tickets[]
+  created_certificates     student_section_certificates[] @relation("certificate_creator")
+  updated_certificates     student_section_certificates[] @relation("certificate_updater")
+  created_placements       student_section_placements[]   @relation("placement_creator")
+  created_companies        placement_company[]            @relation("placement_company_creator")
+  updated_companies        placement_company[]            @relation("placement_company_updater")
+  authorized_companies     placement_company[]            @relation("placement_company_authorizer")
+  created_placement_details        placement_details[]    @relation("placement_detail_creator")
+  updated_placement_details        placement_details[]    @relation("placement_detail_updater")
+  second_created_placement_details placement_details[]    @relation("placement_detail_second_creator")
+  third_created_placement_details  placement_details[]    @relation("placement_detail_third_creator")
 }
 
 model admin_notifications {
@@ -569,4 +588,222 @@ model revoked_sessions {
   expires_at   DateTime
 
   @@index([expires_at])
+}
+
+model addon_courses {
+  id                    BigInt                  @id @default(autoincrement())
+  name                  String                  @db.VarChar(255)
+  description           String?                 @db.Text
+  icon                  String?                 @db.VarChar(255)
+  cover_image           String?                 @db.VarChar(255)
+  status                String                  @default("Active") @db.VarChar(30)
+  created_at            DateTime?               @default(now())
+  created_by            BigInt?
+  updated_at            DateTime?               @updatedAt
+  updated_by            BigInt?
+  videos                addon_course_videos[]
+  student_addon_courses student_addon_courses[]
+
+  @@index([status])
+  @@index([created_by])
+  @@index([updated_by])
+}
+
+model addon_course_videos {
+  id                          BigInt                        @id @default(autoincrement())
+  addon_course_id             BigInt
+  title                       String                        @db.VarChar(255)
+  description                 String?                       @db.Text
+  dyntube_video_id            String                        @db.VarChar(500)
+  thumbnail                   String?                       @db.VarChar(255)
+  duration                    Int?
+  priority                    Int                           @default(0)
+  status                      String                        @default("Active") @db.VarChar(30)
+  created_at                  DateTime?                     @default(now())
+  created_by                  BigInt?
+  updated_at                  DateTime?                     @updatedAt
+  updated_by                  BigInt?
+  addon_course                addon_courses                 @relation(fields: [addon_course_id], references: [id], onDelete: Cascade)
+  student_addon_course_videos student_addon_course_videos[]
+
+  @@index([addon_course_id, status])
+  @@index([priority])
+  @@index([created_by])
+  @@index([updated_by])
+}
+
+model student_addon_courses {
+  id                          BigInt                        @id @default(autoincrement())
+  student_id                  BigInt
+  addon_course_id             BigInt
+  start_datetime              DateTime                      @default(now())
+  last_updated                DateTime                      @default(now())
+  end_datetime                DateTime?
+  status                      String                        @default("in_progress") @db.VarChar(30)
+  student                     students                      @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  addon_course                addon_courses                 @relation(fields: [addon_course_id], references: [id], onDelete: Cascade)
+  student_addon_course_videos student_addon_course_videos[]
+
+  @@unique([student_id, addon_course_id])
+  @@index([addon_course_id])
+  @@index([status])
+}
+
+model student_addon_course_videos {
+  id                      BigInt                @id @default(autoincrement())
+  student_addon_course_id BigInt
+  student_id              BigInt
+  addon_course_video_id   BigInt
+  completed_datetime      DateTime              @default(now())
+  student_addon_course    student_addon_courses @relation(fields: [student_addon_course_id], references: [id], onDelete: Cascade)
+  student                 students              @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  addon_course_video      addon_course_videos   @relation(fields: [addon_course_video_id], references: [id], onDelete: Cascade)
+
+  @@unique([student_id, addon_course_video_id], map: "sacv_student_video_unique")
+  @@index([student_addon_course_id])
+  @@index([addon_course_video_id])
+}
+
+model certificate_types {
+  id           BigInt                         @id @default(autoincrement())
+  name         String                         @db.VarChar(191)
+  status       String                         @default("active") @db.VarChar(30)
+  created_at   DateTime?                      @default(now())
+  updated_at   DateTime?                      @updatedAt
+  certificates student_section_certificates[]
+}
+
+model student_section_certificates {
+  id                    BigInt             @id @default(autoincrement())
+  student_section_id    BigInt
+  certificate_type_id   BigInt
+  certificate_number    String?            @unique @db.VarChar(50)
+  start_date            DateTime?          @db.Date
+  end_date              DateTime?          @db.Date
+  is_placement_needed   Boolean            @default(false)
+  certificate_file_path String?            @db.VarChar(255)
+  email_sent_at         DateTime?
+  status                String             @default("pending") @db.VarChar(30)
+  created_by            BigInt?
+  updated_by            BigInt?
+  created_at            DateTime?          @default(now())
+  updated_at            DateTime?          @updatedAt
+  student_section       student_sections   @relation(fields: [student_section_id], references: [id], onDelete: Cascade)
+  certificate_type      certificate_types  @relation(fields: [certificate_type_id], references: [id], onDelete: Restrict)
+  creator               institution_users? @relation("certificate_creator", fields: [created_by], references: [id], onDelete: SetNull)
+  updater               institution_users? @relation("certificate_updater", fields: [updated_by], references: [id], onDelete: SetNull)
+
+  @@index([student_section_id])
+  @@index([certificate_type_id])
+  @@index([status])
+  @@index([created_at])
+}
+
+model placement_types {
+  id                         BigInt                       @id @default(autoincrement())
+  name                       String                       @unique @db.VarChar(255)
+  send_email                 Boolean                      @default(false)
+  status                     String                       @default("Active") @db.VarChar(20)
+  created_at                 DateTime?                    @default(now())
+  updated_at                 DateTime?                    @updatedAt
+  student_section_placements student_section_placements[]
+}
+
+model student_section_placements {
+  id                  BigInt                                @id @default(autoincrement())
+  student_id          BigInt
+  student_section_id  BigInt
+  placement_type_id   BigInt
+  email_send_required String                                @default("No") @db.VarChar(10)
+  email_sent_at       DateTime?
+  created_by          BigInt?
+  created_at          DateTime                              @default(now())
+  student             students                              @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  student_section     student_sections                      @relation(fields: [student_section_id], references: [id], onDelete: Cascade)
+  placement_type      placement_types                       @relation(fields: [placement_type_id], references: [id], onDelete: Restrict)
+  creator             institution_users?                    @relation("placement_creator", fields: [created_by], references: [id], onDelete: SetNull)
+  feedbacks           student_section_placement_feedbacks[]
+
+  @@index([student_id, student_section_id])
+  @@index([student_section_id])
+  @@index([placement_type_id])
+  @@index([created_by])
+}
+
+model student_section_placement_feedbacks {
+  id           BigInt                     @id @default(autoincrement())
+  student_id   BigInt
+  placement_id BigInt
+  feedback     String?                    @db.Text
+  created_at   DateTime                   @default(now())
+  student      students                   @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  placement    student_section_placements @relation(fields: [placement_id], references: [id], onDelete: Cascade)
+
+  @@index([student_id, placement_id], map: "ssp_fb_sid_pid_idx")
+  @@index([placement_id])
+}
+
+model placement_company {
+  id                BigInt              @id @default(autoincrement())
+  name              String              @db.VarChar(200)
+  no_of_vaccancies  Int?
+  date              DateTime?           @db.Date
+  contact_person    String?             @db.VarChar(255)
+  contact_number    String?             @db.VarChar(50)
+  intership_program BigInt?
+  email             String?             @db.VarChar(255)
+  location          String?             @db.VarChar(255)
+  salary_package    String?             @db.VarChar(255)
+  job_description   String?             @db.Text
+  status            String              @default("active") @db.VarChar(30)
+  created_by        BigInt?
+  updated_by        BigInt?
+  auth_status       String              @default("pending") @db.VarChar(30)
+  auth_at           DateTime?
+  auth_by           BigInt?
+  created_at        DateTime?           @default(now())
+  updated_at        DateTime?           @updatedAt
+  section           sections?           @relation(fields: [intership_program], references: [id], onDelete: SetNull)
+  creator           institution_users?  @relation("placement_company_creator", fields: [created_by], references: [id], onDelete: SetNull)
+  updater           institution_users?  @relation("placement_company_updater", fields: [updated_by], references: [id], onDelete: SetNull)
+  authorizer        institution_users?  @relation("placement_company_authorizer", fields: [auth_by], references: [id], onDelete: SetNull)
+  placement_details placement_details[]
+
+  @@index([intership_program])
+  @@index([status])
+  @@index([auth_status])
+  @@index([created_by])
+}
+
+model placement_details {
+  id                   BigInt             @id @default(autoincrement())
+  placement_company_id BigInt
+  student_id           BigInt?
+  remarks              String?            @db.Text
+  status               String             @default("pending") @db.VarChar(30)
+  interview_date       DateTime?          @db.Date
+  second_remarks       String?            @db.Text
+  second_status        String?            @db.VarChar(50)
+  second_interview     DateTime?          @db.Date
+  second_created_by    BigInt?
+  second_created_at    DateTime?
+  third_remarks        String?            @db.Text
+  third_status         String?            @db.VarChar(50)
+  third_interview      DateTime?          @db.Date
+  third_created_by     BigInt?
+  third_created_at     DateTime?
+  created_by           BigInt?
+  updated_by           BigInt?
+  created_at           DateTime?          @default(now())
+  updated_at           DateTime?          @updatedAt
+  placement_company    placement_company  @relation(fields: [placement_company_id], references: [id], onDelete: Cascade)
+  student              students?          @relation(fields: [student_id], references: [id], onDelete: SetNull)
+  creator              institution_users? @relation("placement_detail_creator", fields: [created_by], references: [id], onDelete: SetNull)
+  updater              institution_users? @relation("placement_detail_updater", fields: [updated_by], references: [id], onDelete: SetNull)
+  second_creator       institution_users? @relation("placement_detail_second_creator", fields: [second_created_by], references: [id], onDelete: SetNull)
+  third_creator        institution_users? @relation("placement_detail_third_creator", fields: [third_created_by], references: [id], onDelete: SetNull)
+
+  @@index([placement_company_id])
+  @@index([student_id])
+  @@index([created_by])
 }

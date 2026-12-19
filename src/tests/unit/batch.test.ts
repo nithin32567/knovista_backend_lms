@@ -23,6 +23,19 @@ import { ListExtensionsUseCase } from '../../modules/batch/application/use-cases
 import { CreateExtensionUseCase } from '../../modules/batch/application/use-cases/extensions/CreateExtensionUseCase';
 import { UpdateExtensionUseCase } from '../../modules/batch/application/use-cases/extensions/UpdateExtensionUseCase';
 
+import { BatchAccessPolicy } from '../../modules/batch/application/use-cases/batches/BatchAccessPolicy';
+import { AssignStudentToBatchUseCase } from '../../modules/batch/application/use-cases/enrollments/AssignStudentToBatchUseCase';
+import { RemoveStudentFromBatchUseCase } from '../../modules/batch/application/use-cases/enrollments/RemoveStudentFromBatchUseCase';
+import { BatchEnrollmentCompanionUseCases } from '../../modules/batch/application/use-cases/enrollments/BatchEnrollmentCompanionUseCases';
+import {
+  AssignStudentToBatchResult,
+  IBatchEnrollmentRepository,
+} from '../../modules/batch/domain/repositories/IBatchEnrollmentRepository';
+import { IEnrollmentOnboardingNotifier } from '../../modules/batch/application/ports/IEnrollmentOnboardingNotifier';
+import { GetRolePermissionsUseCase } from '../../modules/users/application/use-cases/GetRolePermissionsUseCase';
+import { ForbiddenError } from '../../shared/errors/ForbiddenError';
+import { NotFoundError } from '../../shared/errors/NotFoundError';
+
 describe('Batch Module Unit Tests', () => {
   const dummyBatch = new ProgramSectionBatch({
     id: 1,
@@ -185,6 +198,186 @@ describe('Batch Module Unit Tests', () => {
     const updateUseCase = new UpdateExtensionUseCase(mockExtensionRepo, mockStudentSectionRepo);
     const updated = await updateUseCase.execute(1, { status: 'Approved' }, 1);
     expect(updated.status).toBe('Approved');
+  });
+
+  it('BatchAccessPolicy enforces RBAC permissions and scoping across roles', async () => {
+    const policy = new BatchAccessPolicy(new GetRolePermissionsUseCase());
+
+    await expect(policy.authorize({ id: 1, type: 'student' }, 'view')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(policy.authorize({ id: 2, type: 'institution_user', role: 'Admin' }, 'assign')).resolves.toEqual({ type: 'all' });
+    await expect(policy.authorize({ id: 3, type: 'institution_user', role: 'Team Lead' }, 'assign')).resolves.toEqual({ type: 'all' });
+    await expect(policy.authorize({ id: 3, type: 'institution_user', role: 'Team Lead' }, 'delete')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(policy.authorize({ id: 4, type: 'institution_user', role: 'Tutor' }, 'assign')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(policy.authorize({ id: 4, type: 'institution_user', role: 'Tutor' }, 'view')).resolves.toEqual({
+      type: 'assigned',
+      staffId: 4,
+      assignment: 'tutor',
+    });
+    await expect(policy.authorize({ id: 5, type: 'institution_user', role: 'Quality Analyst' }, 'view')).resolves.toEqual({
+      type: 'assigned',
+      staffId: 5,
+      assignment: 'qualityAnalyst',
+    });
+    await expect(policy.authorize({ id: 6, type: 'institution_user', role: 'Placement Officer' }, 'view')).resolves.toEqual({
+      type: 'assigned',
+      staffId: 6,
+      assignment: 'placementOfficer',
+    });
+    await expect(policy.authorize({ id: 7, type: 'institution_user', role: 'Sales Analyst' }, 'view')).resolves.toEqual({
+      type: 'studentCreator',
+      staffId: 7,
+    });
+  });
+
+  it('AssignStudentToBatchUseCase orchestrates authorization, persistence, demo check, and notifier isolation', async () => {
+    const policy = new BatchAccessPolicy(new GetRolePermissionsUseCase());
+    const assignResult: AssignStudentToBatchResult = {
+      enrollment: {
+        id: 51,
+        studentId: 7,
+        sectionId: 9,
+        batchId: 10,
+        expectedStartDate: new Date('2026-12-01'),
+        expectedEndDate: new Date('2027-03-01'),
+        actualStartDate: null,
+        actualEndDate: null,
+        status: 'Active',
+        progressPercent: 0,
+        selfPlaced: null,
+        createdBy: 14,
+        updatedBy: 14,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      onboarding: {
+        studentSectionId: 51,
+        status: 'Active',
+        isDemoSection: false,
+        expectedStartDate: new Date('2026-12-01'),
+        expectedEndDate: new Date('2027-03-01'),
+        createdAt: new Date(),
+        student: {
+          id: 7,
+          firstName: 'Ari',
+          lastName: 'Rao',
+          email: 'ari@example.com',
+          mobileNo: '9876543210',
+          dateOfBirth: null,
+          qualification: null,
+          address: null,
+        },
+        section: {
+          id: 9,
+          name: 'Web basics',
+          code: 'BASICS',
+          duration: '6',
+          durationInMonths: 6,
+        },
+        batch: {
+          id: 10,
+          name: 'December',
+          startDate: new Date('2026-12-01'),
+          tutor: null,
+          qualityAnalyst: null,
+          placementOfficer: null,
+        },
+      },
+    };
+
+    const repo: IBatchEnrollmentRepository = {
+      assignToBatch: vi.fn().mockResolvedValue(assignResult),
+      removeFromBatch: vi.fn().mockResolvedValue(true),
+      listStudentsBySection: vi.fn().mockResolvedValue([]),
+      updateExpectedEndDate: vi.fn().mockResolvedValue({ studentSectionId: 51, expectedEndDate: new Date('2027-04-01') }),
+      findStudentMentors: vi.fn().mockResolvedValue([]),
+      markSelfPlaced: vi.fn().mockResolvedValue({ studentId: 7, selfPlaced: 'yes', updatedCount: 1 }),
+    };
+    const notifier: IEnrollmentOnboardingNotifier = {
+      notifyAssigned: vi.fn().mockResolvedValue(undefined),
+    };
+    const onError = vi.fn();
+
+    const useCase = new AssignStudentToBatchUseCase(repo, policy, notifier, onError);
+
+    await expect(
+      useCase.execute({ id: 4, type: 'institution_user', role: 'Tutor' }, {
+        student_id: 7,
+        section_id: 9,
+        batch_id: 10,
+        expected_start_date: '2026-12-01',
+        expected_end_date: '2027-03-01',
+        status: 'Active',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(repo.assignToBatch).not.toHaveBeenCalled();
+
+    const enrolled = await useCase.execute({ id: 14, type: 'institution_user', role: 'Admin' }, {
+      student_id: 7,
+      section_id: 9,
+      batch_id: 10,
+      expected_start_date: '2026-12-01',
+      expected_end_date: '2027-03-01',
+      status: 'Active',
+    });
+    expect(enrolled.id).toBe(51);
+    expect(notifier.notifyAssigned).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+
+    repo.assignToBatch = vi.fn().mockResolvedValue({
+      ...assignResult,
+      onboarding: { ...assignResult.onboarding, isDemoSection: true },
+    });
+    await useCase.execute({ id: 14, type: 'institution_user', role: 'Team Lead' }, {
+      student_id: 7,
+      section_id: 9,
+      batch_id: 10,
+      expected_start_date: null,
+      expected_end_date: null,
+      status: 'Inactive',
+    });
+    expect(notifier.notifyAssigned).toHaveBeenCalledTimes(1);
+
+    repo.assignToBatch = vi.fn().mockResolvedValue(assignResult);
+    notifier.notifyAssigned = vi.fn().mockRejectedValue(new Error('SMTP down'));
+    const safeEnrolled = await useCase.execute({ id: 14, type: 'institution_user', role: 'Admin' }, {
+      student_id: 7,
+      section_id: 9,
+      batch_id: 10,
+      status: 'Active',
+    });
+    expect(safeEnrolled.id).toBe(51);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('RemoveStudentFromBatchUseCase and companion use cases enforce policy and map outcomes', async () => {
+    const policy = new BatchAccessPolicy(new GetRolePermissionsUseCase());
+    const repo: IBatchEnrollmentRepository = {
+      assignToBatch: vi.fn(),
+      removeFromBatch: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+      listStudentsBySection: vi.fn().mockResolvedValue([]),
+      updateExpectedEndDate: vi.fn().mockResolvedValue({ studentSectionId: 51, expectedEndDate: new Date('2027-05-01') }),
+      findStudentMentors: vi.fn().mockResolvedValue([]),
+      markSelfPlaced: vi.fn().mockResolvedValue({ studentId: 7, selfPlaced: 'yes', updatedCount: 2 }),
+    };
+
+    const removeUseCase = new RemoveStudentFromBatchUseCase(repo, policy);
+    await expect(removeUseCase.execute({ id: 4, type: 'institution_user', role: 'Sales Analyst' }, 10, 7)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(removeUseCase.execute({ id: 14, type: 'institution_user', role: 'Admin' }, 10, 7)).resolves.toBeUndefined();
+    await expect(removeUseCase.execute({ id: 14, type: 'institution_user', role: 'Team Lead' }, 10, 7)).rejects.toBeInstanceOf(NotFoundError);
+
+    const companions = new BatchEnrollmentCompanionUseCases(repo, policy);
+    await companions.listStudentsBySection({ id: 4, type: 'institution_user', role: 'Tutor' }, 9);
+    expect(repo.listStudentsBySection).toHaveBeenCalledWith(9, { type: 'assigned', staffId: 4, assignment: 'tutor' });
+
+    await expect(companions.getStudentMentors({ id: 7, type: 'student' }, 8)).rejects.toBeInstanceOf(ForbiddenError);
+    await companions.getStudentMentors({ id: 7, type: 'student' }, 7);
+    expect(repo.findStudentMentors).toHaveBeenCalledWith(7, null);
+
+    await companions.getStudentMentors({ id: 14, type: 'institution_user', role: 'Admin' }, 7);
+    expect(repo.findStudentMentors).toHaveBeenCalledWith(7, { type: 'all' });
+
+    await companions.markSelfPlaced({ id: 14, type: 'institution_user', role: 'Team Lead' }, { student_id: 7, self_placed: 'yes' });
+    expect(repo.markSelfPlaced).toHaveBeenCalledWith(7, 'yes', 14, undefined);
   });
 });
 

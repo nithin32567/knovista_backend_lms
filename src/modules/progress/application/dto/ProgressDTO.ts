@@ -8,6 +8,7 @@ export type CompleteStudentTopicInput = z.infer<typeof CompleteStudentTopicSchem
 
 export const RequestUnlockNextModuleSchema = z.object({
   student_id: z.coerce.number().int().positive('Valid student ID required'),
+  program_id: z.coerce.number().int().positive('Valid program ID required').optional(),
   section_id: z.coerce.number().int().positive('Valid section ID required'),
   next_module_id: z.coerce.number().int().positive('Valid next module ID required'),
 });

@@ -72,8 +72,50 @@ export interface DropStudentParams {
   droppedBy: number;
 }
 
+export interface StudentSearchSectionItem {
+  student_section_id: number;
+  batch_id: number;
+  batch_name: string | null;
+  section_id: number;
+  section_name: string | null;
+  section_amount: number | null;
+  status: string;
+  expected_start_date: string | null;
+  expected_end_date: string | null;
+  actual_start_date: string | null;
+  actual_end_date: string | null;
+}
+
+export interface StudentSearchResultItem {
+  id: number;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  username: string;
+  mobile_no: string;
+  status: string;
+  sections: StudentSearchSectionItem[];
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface StudentSearchParams {
+  firstName?: string | undefined;
+  lastName?: string | undefined;
+  email?: string | undefined;
+  status?: string | undefined;
+  batchId?: number | undefined;
+  sectionId?: number | undefined;
+  page?: number | undefined;
+  perPage?: number | undefined;
+  allowedStudentIds?: number[] | undefined;
+  creatorId?: number | undefined;
+}
+
 export interface IStudentRepository {
   findMany(filters: StudentFilterParams): Promise<{ students: Student[]; total: number }>;
+  searchStudents(params: StudentSearchParams): Promise<{ items: StudentSearchResultItem[]; total: number }>;
   findById(id: number): Promise<Student | null>;
   findByEmail(email: string): Promise<Student | null>;
   findByUsername(username: string): Promise<Student | null>;

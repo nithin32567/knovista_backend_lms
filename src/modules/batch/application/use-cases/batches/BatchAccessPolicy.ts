@@ -8,7 +8,7 @@ export interface BatchActor {
   role?: string;
 }
 
-type BatchAction = 'view' | 'create' | 'edit' | 'delete';
+type BatchAction = 'view' | 'create' | 'edit' | 'delete' | 'assign';
 
 export class BatchAccessPolicy {
   constructor(private readonly permissions: GetRolePermissionsUseCase) {}

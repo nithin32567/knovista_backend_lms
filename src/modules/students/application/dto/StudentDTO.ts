@@ -179,3 +179,18 @@ export const UpdateLoginStatusSchema = z.object({
 
 export type UpdateLoginStatusInput = z.infer<typeof UpdateLoginStatusSchema>;
 
+export const SearchStudentsQuerySchema = z.object({
+  firstname: z.string().trim().max(100).optional(),
+  first_name: z.string().trim().max(100).optional(),
+  lastname: z.string().trim().max(100).optional(),
+  last_name: z.string().trim().max(100).optional(),
+  email: z.string().trim().max(255).optional(),
+  status: z.string().trim().max(50).optional(),
+  batch_id: z.coerce.number().int().positive().optional(),
+  section_id: z.coerce.number().int().positive().optional(),
+  per_page: z.coerce.number().int().min(1).max(100).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+});
+
+export type SearchStudentsQueryInput = z.infer<typeof SearchStudentsQuerySchema>;
+

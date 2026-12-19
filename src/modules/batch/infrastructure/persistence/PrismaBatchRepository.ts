@@ -174,6 +174,17 @@ export class PrismaBatchRepository implements IBatchRepository, IBatchCatalogRep
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
+  async findCatalogById(id: number, scope: BatchCatalogScope): Promise<BatchCatalogEntry | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.program_section_batches.findFirst({
+        where: { id: BigInt(id), status: liveStatus, ...catalogScope(scope) },
+        include: catalogInclude,
+      });
+      if (!row) return null;
+      return this.catalogEntry(tx, row);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
   async createCatalog(data: CreateBatchCatalogData): Promise<BatchCatalogEntry> {
     return this.writeCatalog(async (tx) => {
       await this.validateSection(tx, data.sectionId, data.programId);

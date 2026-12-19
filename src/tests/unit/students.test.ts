@@ -26,6 +26,7 @@ describe('Students Use Cases', () => {
 
   const mockRepo: IStudentRepository = {
     findMany: vi.fn().mockResolvedValue({ students: [dummyStudent], total: 1 }),
+    searchStudents: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     findById: vi.fn().mockResolvedValue(dummyStudent),
     findByEmail: vi.fn().mockResolvedValue(null),
     findByUsername: vi.fn().mockResolvedValue(null),

@@ -20,7 +20,10 @@ export interface ModuleUnlockRequestProps {
   batchName?: string | undefined;
   sectionId?: number | undefined;
   sectionName?: string | undefined;
-  programName?: string | undefined;
+  sectionCode?: string | null | undefined;
+  programId?: number | null | undefined;
+  programName?: string | null | undefined;
+  programCode?: string | null | undefined;
 }
 
 export class ModuleUnlockRequest {
@@ -47,7 +50,10 @@ export class ModuleUnlockRequest {
   get batchName(): string | undefined { return this.props.batchName; }
   get sectionId(): number | undefined { return this.props.sectionId; }
   get sectionName(): string | undefined { return this.props.sectionName; }
-  get programName(): string | undefined { return this.props.programName; }
+  get sectionCode(): string | null | undefined { return this.props.sectionCode; }
+  get programId(): number | null | undefined { return this.props.programId; }
+  get programName(): string | null | undefined { return this.props.programName; }
+  get programCode(): string | null | undefined { return this.props.programCode; }
 
   toResponseObject() {
     return {
@@ -71,6 +77,11 @@ export class ModuleUnlockRequest {
         mobile_no: this.studentMobile ?? null,
         login_status: this.loginStatus ?? false,
       },
+      program: {
+        id: this.programId ?? null,
+        name: this.programName ?? null,
+        code: this.programCode ?? null,
+      },
       batch: this.batchId ? {
         id: this.batchId,
         name: this.batchName ?? null,
@@ -78,10 +89,13 @@ export class ModuleUnlockRequest {
       section: this.sectionId ? {
         id: this.sectionId,
         name: this.sectionName ?? null,
+        code: this.sectionCode ?? null,
       } : null,
-      program: this.programName ? {
-        name: this.programName,
-      } : null,
+      module_to_unlock: {
+        id: this.moduleId,
+        name: this.moduleName ?? null,
+        priority: this.modulePriority ?? null,
+      },
     };
   }
 }

@@ -129,6 +129,7 @@ export interface UpdateBatchCatalogData extends UpdateBatchData {
 
 export interface IBatchCatalogRepository {
   listCatalog(scope: BatchCatalogScope, filters: BatchCatalogFilters, page?: BatchCatalogPage): Promise<BatchCatalogResult>;
+  findCatalogById(id: number, scope: BatchCatalogScope): Promise<BatchCatalogEntry | null>;
   createCatalog(data: CreateBatchCatalogData): Promise<BatchCatalogEntry>;
   updateCatalog(
     id: number,
